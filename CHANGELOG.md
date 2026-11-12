@@ -13,6 +13,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
+  `OneD_SymbolicAggregateApproximation` now use every time step when the length of a series
+  is not a multiple of `n_segments`. Segment lengths differ by at most one. Before, the last
+  `sz % n_segments` time steps were ignored, `inverse_transform` left them empty, and
+  `distance_paa` could exceed the Euclidean distance it is meant to lower bound.
 * `TimeSeriesSVC` and `TimeSeriesSVR` with `gamma="auto"` now properly delegate gamma computation to scikit-learn
   for kernels other than`"gak"` (such as `"rbf"`, `"poly"` and `"sigmoid"`) rather that using GAK bandwidth
   heuristic. ([#826](https://github.com/tslearn-team/tslearn/issues/826))
