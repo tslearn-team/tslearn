@@ -958,11 +958,12 @@ def test_cdist_soft_dtw():
     dataset1 = rng.rand(2, 10, 2)
     dataset2 = rng.rand(2, 10, 2)
 
-    # Gamma = 0, dtw
-    res1 = tslearn.metrics.cdist_dtw(dataset1, dataset2)
+    # Gamma = 0, squared DTW
+    res1 = tslearn.metrics.cdist_dtw(dataset1, dataset2) ** 2
     res2 = tslearn.metrics.cdist_soft_dtw(dataset1, dataset2, gamma=0)
     res3 = tslearn.metrics.cdist_soft_dtw_normalized(dataset1, dataset2, gamma=0)
-    np.testing.assert_array_equal(res1, res2, res3)
+    np.testing.assert_array_equal(res1, res2)
+    np.testing.assert_array_equal(res1, res3)
 
     # Parallel computation
     np.testing.assert_array_equal(
@@ -973,6 +974,24 @@ def test_cdist_soft_dtw():
         tslearn.metrics.cdist_soft_dtw_normalized(dataset1, dataset2),
         tslearn.metrics.cdist_soft_dtw_normalized(dataset1, dataset2, n_jobs=2)
     )
+
+
+@pytest.mark.parametrize("metric", [
+    tslearn.metrics.cdist_soft_dtw,
+    tslearn.metrics.cdist_soft_dtw_normalized,
+])
+@pytest.mark.parametrize("dataset2, expected", [
+    (None, [[0.0, 4.0], [4.0, 0.0]]),
+    ([[1.0], [3.0], [4.0]], [[1.0, 9.0, 16.0], [1.0, 1.0, 4.0]]),
+])
+def test_cdist_soft_dtw_gamma_zero(metric, dataset2, expected):
+    for be in backends:
+        for array_type in array_types:
+            backend = instantiate_backend(be, array_type)
+            dataset1 = cast([[0.0], [2.0]], array_type)
+            dists = metric(dataset1, dataset2, gamma=0, be=be)
+            np.testing.assert_allclose(dists, expected)
+            assert backend.belongs_to_backend(dists)
 
 
 def test_dtw_path_with_empty_or_nan_inputs():

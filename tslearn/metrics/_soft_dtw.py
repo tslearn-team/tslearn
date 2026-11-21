@@ -924,7 +924,7 @@ def _cdist_soft_dtw(
             n_jobs=n_jobs,
             verbose=verbose,
             be=be,
-        )
+        ) ** 2
 
     soft_dtw_ = _njit_soft_dtw if be.is_numpy else _soft_dtw
     return _cdist_generic(
