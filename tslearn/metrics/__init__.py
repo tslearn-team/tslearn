@@ -41,6 +41,11 @@ from ._gak import (
     cdist_gak,
     _cdist_gak,
 )
+from ._lcss import (
+    lcss,
+    lcss_path,
+    lcss_path_from_metric
+)
 from ._soft_dtw import (
     soft_dtw,
     soft_dtw_normalized,
@@ -58,9 +63,6 @@ from .dtw_variants import (
    dtw_subsequence_path,
    lb_envelope,
    lb_keogh,
-   lcss,
-   lcss_path,
-   lcss_path_from_metric
 )
 from .sax import cdist_sax, _cdist_sax
 from .softdtw_variants import (
