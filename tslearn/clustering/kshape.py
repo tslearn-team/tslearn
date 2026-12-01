@@ -123,8 +123,12 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
             # The way the optimization problem is (ill-)formulated, both mu_k and
             # -mu_k are candidates for barycenters
             # In the following, we check which one is the best candidate
-            dist_plus_mu = numpy.sum(numpy.linalg.norm(Xp - mu_k, axis=(1, 2)))
-            dist_minus_mu = numpy.sum(numpy.linalg.norm(Xp + mu_k, axis=(1, 2)))
+            dist_plus_mu = numpy.sum(
+                numpy.linalg.norm(Xp[:, :, i] - mu_k[:, 0], axis=1)
+            )
+            dist_minus_mu = numpy.sum(
+                numpy.linalg.norm(Xp[:, :, i] + mu_k[:, 0], axis=1)
+            )
             if dist_minus_mu < dist_plus_mu:
                 mu_k *= -1
             mu_k_list.append(mu_k)

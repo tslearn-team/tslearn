@@ -382,6 +382,47 @@ def test_kshape_unnormalized_input():
     np.testing.assert_array_equal(ks.labels_, ks_norm.labels_)
 
 
+def test_kshape_multivariate_centroid_sign():
+    # When channel 0 opposes the remaining channels, sign selection in
+    # _shape_extraction must compare each eigenvector against its own channel
+    # rather than broadcasting across all channels.
+    w = np.array([1.0, 2.0, 4.0, 3.0, 1.0, 0.0])
+    ts = np.stack([w, -w, -w], axis=-1)
+    X = np.repeat(ts[None], 3, axis=0)
+    X_norm = TimeSeriesScalerMeanVariance().fit_transform(X)
+
+    ks = KShape(n_clusters=1, random_state=0).fit(X)
+    np.testing.assert_allclose(ks.cluster_centers_[0], X_norm[0], atol=1e-6)
+    assert ks.inertia_ == pytest.approx(0.0, abs=1e-12)
+
+    # Same check with 2 clusters and noisy multivariate series
+    rng = np.random.RandomState(0)
+    c1 = np.stack(
+        [
+            np.sin(np.linspace(0, 2 * np.pi, 6)),
+            np.cos(np.linspace(0, 2 * np.pi, 6)),
+            -np.cos(np.linspace(0, 2 * np.pi, 6)),
+        ],
+        axis=-1,
+    )
+    X_noisy = np.concatenate(
+        [
+            ts[None] + 0.05 * rng.randn(5, 6, 3),
+            c1[None] + 0.05 * rng.randn(5, 6, 3),
+        ],
+        axis=0,
+    )
+    X_noisy_norm = TimeSeriesScalerMeanVariance().fit_transform(X_noisy)
+    ks2 = KShape(n_clusters=2, n_init=1, random_state=0).fit(X_noisy)
+    for k in range(2):
+        cluster_mean = X_noisy_norm[ks2.labels_ == k].mean(axis=0)
+        for ch in range(3):
+            corr = np.corrcoef(
+                cluster_mean[:, ch], ks2.cluster_centers_[k, :, ch]
+            )[0, 1]
+            assert corr > 0.95
+
+
 @pytest.mark.parametrize("estimator_class", [KShape, TimeSeriesKMeans])
 def test_all_inits_empty_cluster(estimator_class):
     # 12 identical series cannot be split into 2 non-empty clusters, so every
