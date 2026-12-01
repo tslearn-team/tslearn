@@ -13,6 +13,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `TimeSeriesSVC` and `TimeSeriesSVR` with `gamma="auto"` now properly delegate gamma computation to scikit-learn
+  for kernels other than`"gak"` (such as `"rbf"`, `"poly"` and `"sigmoid"`) rather that using GAK bandwidth
+  heuristic. ([#826](https://github.com/tslearn-team/tslearn/issues/826))
 * Fix lcss with itakura constraint ([#843](https://github.com/tslearn-team/tslearn/issues/843))
 * Consistent early checking of datasets feature size added in `cdist_dtw`, `cdist_soft_dtw`, `cdist_soft_dtw_normalized`, `cdist_gak` and `cdist_frechet`([#834](https://github.com/tslearn-team/tslearn/issues/834))
 * `dtw_barycenter_averaging` no longer returns `NaN` rows, `None` or a barycenter of the wrong size when `init_barycenter` is a series padded with `NaN`
