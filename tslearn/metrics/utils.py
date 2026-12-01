@@ -233,23 +233,11 @@ else:
     _torch_acc_matrix_from_dist_matrix = None
 
 
-def __make_local_squared_dist(backend):
+def _local_squared_dist(x, y):
+    dist = 0.0
+    for di in range(x.shape[0]):
+        diff = x[di] - y[di]
+        dist += diff * diff
+    return dist
 
-    def local_squared_dist_generic(x, y):
-        dist = 0.0
-        for di in range(x.shape[0]):
-            diff = x[di] - y[di]
-            dist += diff * diff
-        return dist
-
-    if backend is numpy:
-        return njit(nogil=True)(local_squared_dist_generic)
-    else:
-        return local_squared_dist_generic
-
-
-_njit_local_squared_dist = __make_local_squared_dist(numpy)
-if torch is not None:
-    _local_squared_dist = __make_local_squared_dist(instantiate_backend("torch"))
-else:
-    _local_squared_dist = _njit_local_squared_dist
+_njit_local_squared_dist = njit(nogil=True)(_local_squared_dist)
