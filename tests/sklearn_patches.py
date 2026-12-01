@@ -23,7 +23,6 @@ from sklearn.utils.estimator_checks import (
     check_transformer_general as sk_check_transformer_general
 )
 
-from tslearn.bases.bases import ALLOW_VARIABLE_LENGTH
 from tslearn.generators import random_walk_blobs
 from tslearn.preprocessing import TimeSeriesScalerMeanVariance
 
