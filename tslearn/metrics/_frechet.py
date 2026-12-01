@@ -638,7 +638,6 @@ def frechet_path_from_metric(
         acc_cost_mat = _njit_acc_matrix_from_dist_matrix(dist_mat, mask)
         path = _njit_compute_path(acc_cost_mat)
     else:
-        dist_mat = be.array(dist_mat)
         acc_cost_mat = _acc_matrix_from_dist_matrix(dist_mat, mask)
         path = _compute_path(acc_cost_mat)
     return path, acc_cost_mat[-1, -1]
