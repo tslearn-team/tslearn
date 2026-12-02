@@ -159,23 +159,23 @@ def __make_lcss_accumulated_matrix(backend):
                     # Restrict accumulation to the mask
                     if mask[i - 1, j - 1] and backend.sqrt(local_squared_dist_(s1[i - 1],
                                                                                s2[j - 1])) <= eps:
-                        acc_cost_mat[i][j] = 1 + acc_cost_mat[i - 1][j - 1]
+                        acc_cost_mat[i, j] = 1 + acc_cost_mat[i - 1, j - 1]
                     else:
-                        acc_cost_mat[i][j] = max(
-                            acc_cost_mat[i][j - 1],
-                            acc_cost_mat[i - 1][j]
+                        acc_cost_mat[i, j] = max(
+                            acc_cost_mat[i, j - 1],
+                            acc_cost_mat[i - 1, j]
                         )
 
                 else:
                     # Restrict computation and accumulation to the mask
                     if mask[i - 1, j - 1]:
                         if numpy.sqrt(local_squared_dist_(s1[i - 1], s2[j - 1])) <= eps:
-                            acc_cost_mat[i][j] = 1 + acc_cost_mat[i - 1][j - 1]
+                            acc_cost_mat[i, j] = 1 + acc_cost_mat[i - 1, j - 1]
                         else:
-                            acc_cost_mat[i][j] = max(
-                                acc_cost_mat[i][j - 1],
-                                acc_cost_mat[i - 1][j - 1],
-                                acc_cost_mat[i - 1][j]
+                            acc_cost_mat[i, j] = max(
+                                acc_cost_mat[i, j - 1],
+                                acc_cost_mat[i - 1, j - 1],
+                                acc_cost_mat[i - 1, j]
                             )
         return acc_cost_mat
 
@@ -207,7 +207,7 @@ def __make_lcss(backend):
 
         full_compute = True
         if global_constraint == 2 or (
-                global_constraint == None and sakoe_chiba_radius is not None
+            global_constraint == 0 and sakoe_chiba_radius is not None
         ):
             full_compute = False
 
@@ -396,14 +396,11 @@ def __make_lcss_path(backend):
         while i > 0 and j > 0:
             if mask[i - 1, j - 1] and backend.sqrt(local_squared_dist_(s1[i - 1], s2[j - 1])) <= eps:
                 path.append((i - 1, j - 1))
-                i, j = (i - 1, j - 1)
-            elif acc_cost_mat[i - 1][j] > acc_cost_mat[i][j - 1] and mask[i - 2, j-1]:
-                i = i - 1
-            elif acc_cost_mat[i - 1][j] <= acc_cost_mat[i][j - 1] and mask[i - 1, j - 2]:
-                j = j - 1
-            else:
-                # Stay in mask
                 i, j = i - 1, j - 1
+            elif acc_cost_mat[i - 1, j] > acc_cost_mat[i, j - 1]:
+                i = i - 1
+            else:
+                j = j - 1
         return path[::-1]
 
     if backend is numpy:
@@ -642,12 +639,12 @@ def __make_lcss_accumulated_matrix_from_dist_matrix(backend):
                     # Restrict computation and accumulation to the mask
                     if mask[i - 1, j - 1]:
                         if dist_matrix[i - 1, j - 1] <= eps:
-                            acc_cost_mat[i][j] = 1 + acc_cost_mat[i - 1][j - 1]
+                            acc_cost_mat[i, j] = 1 + acc_cost_mat[i - 1, j - 1]
                         else:
-                            acc_cost_mat[i][j] = max(
-                                acc_cost_mat[i][j - 1],
-                                acc_cost_mat[i - 1][j - 1],
-                                acc_cost_mat[i - 1][j]
+                            acc_cost_mat[i, j] = max(
+                                acc_cost_mat[i, j - 1],
+                                acc_cost_mat[i - 1, j - 1],
+                                acc_cost_mat[i - 1, j]
                             )
         return acc_cost_mat
 
@@ -676,13 +673,10 @@ def __make_lcss_path_from_dist_matrix(backend):
             if mask[i - 1, j - 1] and dist_matrix[i - 1, j - 1] <= eps:
                 path.append((i - 1, j - 1))
                 i, j = (i - 1, j - 1)
-            elif acc_cost_mat[i - 1][j] > acc_cost_mat[i][j - 1] and mask[i - 2, j - 1]:
+            elif acc_cost_mat[i - 1, j] > acc_cost_mat[i, j - 1]:
                 i = i - 1
-            elif acc_cost_mat[i - 1][j] <= acc_cost_mat[i][j - 1] and mask[i - 1, j - 2]:
-                j = j - 1
             else:
-                # Stay in mask
-                i, j = i - 1, j - 1
+                j = j - 1
         return path[::-1]
 
     if backend is numpy:
