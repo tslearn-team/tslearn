@@ -9,6 +9,13 @@ a long time to train.
 
 **Available formats:** hdf5, json, pickle
 
+.. warning::
+
+    Loading a pickle file can run arbitrary code, so only use
+    ``from_pickle`` on files from sources you trust. To share a model,
+    prefer hdf5 or json: their loaders read data only. See Python's
+    `pickle documentation <https://docs.python.org/3/library/pickle.html>`_.
+
 Save a model to disk::
 
     model.to_<format>
