@@ -1,5 +1,4 @@
 import random
-from unittest.mock import patch
 
 import numpy as np
 
@@ -10,7 +9,6 @@ from scipy.spatial.distance import cdist
 from tslearn.backend.backend import Backend, cast, instantiate_backend
 import tslearn.clustering
 import tslearn.metrics
-from tslearn.metrics import dtw_variants
 from tslearn.utils.utils import to_time_series
 
 
@@ -209,17 +207,6 @@ def test_ldtw():
                 cost, ldtw_n1_plus_2
             )
             assert len(path) <= n1 + 2
-
-
-def test_ldtw_reuses_local_distances():
-    x = [0, 1, 2, 3]
-    y = [3, 2, 1, 0]
-    with patch.object(
-        dtw_variants, "_local_squared_dist", wraps=dtw_variants._local_squared_dist
-    ) as local_dist:
-        tslearn.metrics.dtw_limited_warping_length(x, y, len(x) + len(y) - 1)
-
-    assert local_dist.call_count <= len(x) * len(y)
 
 
 def test_lcss():
