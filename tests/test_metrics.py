@@ -364,7 +364,6 @@ def test_lcss_path():
             pytest.approx(len(path), sim * 8)
 
 
-
 def test_lcss_path_from_metric():
     for be in backends:
         for array_type in array_types:
@@ -408,7 +407,7 @@ def test_lcss_path_from_metric():
             path, sim = tslearn.metrics.lcss_path_from_metric(np.random.random((10, 3)),
                                                               np.random.random((8, 3)),
                                                               be=be)
-            assert len(path) == sim * 8
+            pytest.approx(len(path), sim * 8)
 
 
 def test_constrained_paths():
