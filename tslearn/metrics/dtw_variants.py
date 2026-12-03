@@ -145,9 +145,11 @@ def _limited_warping_length_cost(s1, s2, max_length, be=None):
         for j in range(1, s2.shape[0]):
             min_s = max(i, j)
             max_s = _max_steps(i, j, max_length - 1, s1.shape[0], s2.shape[0])
+            if min_s > max_s:
+                continue
+            local_cost = _local_squared_dist(s1[i], s2[j], be=be)
             for s in range(min_s, max_s + 1):
-                dict_costs[i, j][s] = _local_squared_dist(s1[i], s2[j], be=be)
-                dict_costs[i, j][s] += min(
+                dict_costs[i, j][s] = local_cost + min(
                     dict_costs[i, j - 1].get(s - 1, be.inf),
                     dict_costs[i - 1, j].get(s - 1, be.inf),
                     dict_costs[i - 1, j - 1].get(s - 1, be.inf),
