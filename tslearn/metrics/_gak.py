@@ -423,7 +423,7 @@ def cdist_gak(
         Above 50, the output is sent to stdout.
         The frequency of the messages increases with the verbosity level.
         If it more than 10, all iterations are reported.
-        `Glossary <https://joblib.readthedocs.io/en/latest/parallel.html#parallel-reference-documentation>`__
+        `Glossary <https://joblib.readthedocs.io/en/latest/generated/joblib.Parallel.html>`__
         for more details.
     be : Backend object or string or None
         Backend. If `be` is an instance of the class `NumPyBackend` or the string `"numpy"`,
