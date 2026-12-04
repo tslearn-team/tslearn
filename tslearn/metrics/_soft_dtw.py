@@ -887,7 +887,7 @@ def cdist_soft_dtw(
         if dataset1.shape[-1] != dataset2.shape[-1]:
             raise ValueError("Datasets must have the same feature size.")
 
-    return _cdist_soft_dtw(
+    dists = _cdist_soft_dtw(
         dataset1=dataset1,
         dataset2=dataset2,
         gamma=gamma,
@@ -898,6 +898,11 @@ def cdist_soft_dtw(
         verbose=verbose,
         be=be,
     )
+    if math.isclose(gamma, 0.0):
+        # Soft-DTW with gamma=0 is the squared DTW cost; the private helper
+        # returns plain DTW distances (estimators rely on that).
+        dists = dists ** 2
+    return dists
 
 
 def _cdist_soft_dtw(
@@ -1106,7 +1111,7 @@ def cdist_soft_dtw_normalized(
         if dataset1.shape[-1] != dataset2.shape[-1]:
             raise ValueError("Datasets must have the same feature size.")
 
-    return _cdist_soft_dtw_normalized(
+    dists = _cdist_soft_dtw_normalized(
         dataset1=dataset1,
         dataset2=dataset2,
         gamma=gamma,
@@ -1117,6 +1122,11 @@ def cdist_soft_dtw_normalized(
         verbose=verbose,
         be=be,
     )
+    if math.isclose(gamma, 0.0):
+        # No normalization is needed at gamma=0 (self-distances are 0); return
+        # the squared DTW cost, as soft_dtw does.
+        dists = dists ** 2
+    return dists
 
 
 def _cdist_soft_dtw_normalized(
