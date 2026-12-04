@@ -14,6 +14,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 ### Fixed
 
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
+  `OneD_SymbolicAggregateApproximation` now raise a `ValueError` when `n_segments` is not a
+  positive integer or is larger than the length of a series. Before, PAA returned `NaN` for the
+  empty segments, SAX turned them into arbitrary symbols and 1d-SAX failed with an unrelated
+  error from `LinearRegression`.
+* `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
   `OneD_SymbolicAggregateApproximation` now use every time step when the length of a series
   is not a multiple of `n_segments`. Segment lengths differ by at most one. Before, the last
   `sz % n_segments` time steps were ignored, `inverse_transform` left them empty, and
