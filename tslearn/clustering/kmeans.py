@@ -922,18 +922,31 @@ class TimeSeriesKMeans(
     def transform(self, X):
         """Transform X to a cluster-distance space.
 
-        In the new space, each dimension is the distance to the cluster
-        centers.
-
         Parameters
         ----------
         X : array-like of shape=(n_ts, sz, d)
-            Time series dataset
+            Time series dataset. The number of features `d` must match
+            that of the fitted cluster centers. With `metric="dtw"` or
+            `metric="softdtw"`, `sz` can differ from the center length.
+            Use :func:`~tslearn.utils.to_time_series_dataset` to pad
+            unequal-length series with trailing NaNs. With
+            `metric="euclidean"`, every series must match the center length.
 
         Returns
         -------
         distances : array of shape=(n_ts, n_clusters)
-            Distances to cluster centers
+            Entry `[i, j]` is the distance from input series `i` to
+            `cluster_centers_[j]`.
+
+        Examples
+        --------
+        >>> X_train = to_time_series_dataset([[0, 0], [0, 1, 0],
+        ...                                   [10, 10], [10, 9, 10]])
+        >>> km = TimeSeriesKMeans(n_clusters=2, metric="dtw",
+        ...                       random_state=0).fit(X_train)
+        >>> X_query = to_time_series_dataset([[0, 0, 1, 0], [10, 10], [0]])
+        >>> km.transform(X_query).shape
+        (3, 2)
         """
         X = check_array(
             X,

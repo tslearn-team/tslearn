@@ -97,7 +97,7 @@ def _cdist_generic(
         Above 50, the output is sent to stdout.
         The frequency of the messages increases with the verbosity level.
         If it more than 10, all iterations are reported.
-        `Glossary <https://joblib.readthedocs.io/en/latest/parallel.html#parallel-reference-documentation>`__
+        `Glossary <https://joblib.readthedocs.io/en/latest/generated/joblib.Parallel.html>`__
         for more details.
 
     be : Backend object or string or None
@@ -231,3 +231,13 @@ if torch is not None:
 else:
     _torch_accumulated_matrix = None
     _torch_acc_matrix_from_dist_matrix = None
+
+
+def _local_squared_dist(x, y):
+    dist = 0.0
+    for di in range(x.shape[0]):
+        diff = x[di] - y[di]
+        dist += diff * diff
+    return dist
+
+_njit_local_squared_dist = njit(nogil=True)(_local_squared_dist)

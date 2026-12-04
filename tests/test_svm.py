@@ -102,3 +102,17 @@ def test_svr_epsilon_is_used():
     # A tube that wide leaves no point outside it, hence no support vector.
     assert len(small.svm_estimator_.support_) > 0
     assert len(large.svm_estimator_.support_) == 0
+
+
+def test_auto_gamma_non_gak_kernels():
+    n, sz, d = 40, 10, 2
+    rng = np.random.RandomState(0)
+    time_series = rng.randn(n, sz, d)
+    labels = np.array([0, 1] * (n // 2))
+
+    for kernel in ["rbf", "poly", "sigmoid"]:
+        clf = TimeSeriesSVC(kernel=kernel).fit(time_series, labels)
+        assert clf.svm_estimator_.gamma == "auto"
+
+        reg = TimeSeriesSVR(kernel=kernel).fit(time_series, labels)
+        assert reg.svm_estimator_.gamma == "auto"

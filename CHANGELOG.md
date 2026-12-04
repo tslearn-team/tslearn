@@ -13,6 +13,15 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
+  `OneD_SymbolicAggregateApproximation` now use every time step when the length of a series
+  is not a multiple of `n_segments`. Segment lengths differ by at most one. Before, the last
+  `sz % n_segments` time steps were ignored, `inverse_transform` left them empty, and
+  `distance_paa` could exceed the Euclidean distance it is meant to lower bound.
+* `TimeSeriesSVC` and `TimeSeriesSVR` with `gamma="auto"` now properly delegate gamma computation to scikit-learn
+  for kernels other than`"gak"` (such as `"rbf"`, `"poly"` and `"sigmoid"`) rather that using GAK bandwidth
+  heuristic. ([#826](https://github.com/tslearn-team/tslearn/issues/826))
+* Fix lcss with itakura constraint ([#843](https://github.com/tslearn-team/tslearn/issues/843))
 * `KShape._shape_extraction` now checks eigenvector sign per feature instead of broadcasting across all features on multivariate time series.
 * Consistent early checking of datasets feature size added in `cdist_dtw`, `cdist_soft_dtw`, `cdist_soft_dtw_normalized`, `cdist_gak` and `cdist_frechet`([#834](https://github.com/tslearn-team/tslearn/issues/834))
 * `dtw_barycenter_averaging` no longer returns `NaN` rows, `None` or a barycenter of the wrong size when `init_barycenter` is a series padded with `NaN`

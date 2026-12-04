@@ -1,5 +1,4 @@
 import random
-import warnings
 
 import numpy as np
 
@@ -213,7 +212,15 @@ def test_ldtw():
 def test_lcss():
     for be in backends:
         for array_type in array_types:
-            sim = tslearn.metrics.lcss(cast([1, 2, 3], array_type), cast([1.0, 2.0, 2.0, 3.0], array_type), be=be)
+
+            with pytest.raises(ValueError):
+                tslearn.metrics.lcss([], [], be=be)
+            with pytest.raises(ValueError):
+                tslearn.metrics.lcss([1], [[1, 2]], be=be)
+
+            sim = tslearn.metrics.lcss(cast([1, 2, 3], array_type),
+                                       cast([1.0, 2.0, 2.0, 3.0], array_type),
+                                       be=be)
             np.testing.assert_equal(sim, 1.0)
             assert isinstance(sim, float)
 
@@ -227,29 +234,105 @@ def test_lcss():
             np.testing.assert_equal(sim, 1.0)
 
             sim = tslearn.metrics.lcss(
-                [[1, 1], [2, 2], [3, 3]], [[1.0, 1.0], [2.0, 2.0], [2.0, 2.0], [2.0, 2.0], [3.0, 3.0]], eps=0, be=be)
+                [[1, 1], [2, 2], [3, 3]],
+                [[1.0, 1.0], [2.0, 2.0], [2.0, 2.0], [2.0, 2.0], [3.0, 3.0]],
+                eps=0,
+                be=be)
             np.testing.assert_equal(sim, 1.0)
 
 
 def test_lcss_sakoe_chiba_constraint():
-    # A Sakoe-Chiba band must actually restrict the matched pairs. The two
-    # matches giving 0.5 sit two steps off the diagonal, so a radius-1 band
-    # forbids one of them and the similarity drops to 0.25.
     s1 = [2.0, 0.0, 2.0, 0.0]
-    s2 = [0.0, 0.0, 1.0, 1.0]
+    s2 = [0.0, 0.0, 0.0, 6.0]
+
     for be in backends:
         sim = tslearn.metrics.lcss(s1, s2, eps=0, be=be)
         np.testing.assert_equal(sim, 0.5)
 
-        sim = tslearn.metrics.lcss(
-            s1, s2, eps=0, global_constraint="sakoe_chiba", sakoe_chiba_radius=1, be=be
-        )
+        kwargs = {"eps": 0, "global_constraint": "sakoe_chiba", "sakoe_chiba_radius": 0, "be": be}
+        sim = tslearn.metrics.lcss(s1, s2, **kwargs)
         np.testing.assert_equal(sim, 0.25)
+        for path, sim in [
+            tslearn.metrics.lcss_path(s1, s2, **kwargs),
+            tslearn.metrics.lcss_path_from_metric(s1, s2, **kwargs),
+        ]:
+            np.testing.assert_equal(sim, 0.25)
+            np.testing.assert_equal(
+                path, [(1, 1)]
+            )
+
+        kwargs["sakoe_chiba_radius"] = 1
+        sim = tslearn.metrics.lcss(s1, s2, **kwargs)
+        np.testing.assert_equal(sim, 0.5)
+        for path, sim in [
+            tslearn.metrics.lcss_path(s1, s2, **kwargs),
+            tslearn.metrics.lcss_path_from_metric(s1, s2, **kwargs),
+        ]:
+            np.testing.assert_equal(sim, 0.5)
+            np.testing.assert_equal(
+                path, [(1, 1), (3, 2)]
+            )
+
+        # Path length and score are related
+        path, sim = tslearn.metrics.lcss_path(np.random.random((10, 3)),
+                                              np.random.random((8, 3)),
+                                              eps=0.5,
+                                              be=be,
+                                              global_constraint="sakoe_chiba",
+                                              sakoe_chiba_radius=1)
+        pytest.approx(len(path), sim * 8)
+        path, sim = tslearn.metrics.lcss_path_from_metric(np.random.random((10, 3)),
+                                                          np.random.random((8, 3)),
+                                                          eps=0.5,
+                                                          be=be,
+                                                          global_constraint="sakoe_chiba",
+                                                          sakoe_chiba_radius=1)
+        pytest.approx(len(path), sim * 8)
+
+
+def test_lcss_itakura_constraint():
+    # The Itakura parallelogram narrows to a single cell at each corner. The
+    # band only restricts which pairs may be matched, so a mismatch between the
+    # last samples must not discard the five matches found before them.
+    s1 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    s2 = [0.0, 1.0, 2.0, 3.0, 4.0, 9.0]
+    kwargs = {"eps": 1, "global_constraint": "itakura"}
+    for be in backends:
+
+        sim = tslearn.metrics.lcss(s1, s2, be=be, **kwargs)
+        np.testing.assert_equal(sim, 5 / 6)
+
+        for path, sim in [
+            tslearn.metrics.lcss_path(s1, s2, be=be, **kwargs),
+            tslearn.metrics.lcss_path_from_metric(s1, s2, be=be, **kwargs),
+        ]:
+            np.testing.assert_equal(sim, 5 / 6)
+            np.testing.assert_equal(
+                path, [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)]
+            )
+
+        # Path length and score are related
+        path, sim = tslearn.metrics.lcss_path(np.random.random((10, 3)),
+                                                          np.random.random((8, 3)),
+                                                          be=be,
+                                                          **kwargs)
+        pytest.approx(len(path), sim * 8)
+        path, sim = tslearn.metrics.lcss_path_from_metric(np.random.random((10, 3)),
+                                                          np.random.random((8, 3)),
+                                                          be=be,
+                                                          **kwargs)
+        pytest.approx(len(path), sim * 8)
 
 
 def test_lcss_path():
     for be in backends:
         for array_type in array_types:
+
+            with pytest.raises(ValueError):
+                tslearn.metrics.lcss_path([], [], be=be)
+            with pytest.raises(ValueError):
+                tslearn.metrics.lcss_path([1], [[1, 2]], be=be)
+
             path, sim = tslearn.metrics.lcss_path(
                 cast([1.0, 2.0, 3.0], array_type), cast([1.0, 2.0, 2.0, 3.0], array_type), be=be
             )
@@ -275,6 +358,10 @@ def test_lcss_path():
             )
             np.testing.assert_equal(sim, 1.0)
             np.testing.assert_equal(path, [(0, 0), (1, 3), (2, 4)])
+
+            # Path length and score are related
+            path, sim = tslearn.metrics.lcss_path(np.random.random((10, 3)), np.random.random((8, 3)), be=be)
+            pytest.approx(len(path), sim * 8)
 
 
 def test_lcss_path_from_metric():
@@ -315,6 +402,12 @@ def test_lcss_path_from_metric():
                 )
                 np.testing.assert_equal(path, path_ref)
                 np.testing.assert_equal(sim, sim_ref)
+
+            # Path length and score are related
+            path, sim = tslearn.metrics.lcss_path_from_metric(np.random.random((10, 3)),
+                                                              np.random.random((8, 3)),
+                                                              be=be)
+            pytest.approx(len(path), sim * 8)
 
 
 def test_constrained_paths():

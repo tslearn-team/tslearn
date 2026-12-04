@@ -94,7 +94,7 @@ ax_s_y = plt.axes(rect_s_y)
 ax_dist.imshow(distances_1, origin='lower')
 ax_dist.axis("off")
 ax_dist.autoscale(False)
-ax_dist.plot(*zip(*path_1), "w-", linewidth=3.)
+ax_dist.plot(*zip(*path_1), "wx-", linewidth=3.)
 
 ticks_location = [-pi, 0, pi]
 ticks_labels = [r"$\bf-\pi$", r"$\bf0$", r"$\bf\pi$"]

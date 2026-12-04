@@ -52,7 +52,7 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
 
         if fit_time:
             self._X_fit = X
-            if self.gamma == "auto":
+            if self.gamma == "auto" and self.kernel == "gak":
                 self.gamma_ = gamma_soft_dtw(X, random_state=self.random_state)
             else:
                 self.gamma_ = self.gamma
@@ -89,8 +89,8 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
-        tags.input_tags.allow_nan = False
-        tags.allow_variable_length = True
+        tags.input_tags.allow_nan = self.kernel == "gak"
+        tags.allow_variable_length = self.kernel == "gak"
         return tags
 
 
@@ -129,7 +129,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
           A `RuntimeError` is raised at fit time when computed value is
           close to 0 and therefore not compatible with 'gak' kernel.
 
-        - for other kernels (eg. 'rbf'), 1/n_features will be used.
+        - for other kernels (eg. 'rbf'), defaults to scikit-learn behavior.
 
     coef0 : float, optional (default=0.0)
         Independent term in kernel function.
@@ -332,10 +332,8 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
             Index of the cluster each sample belongs to or class probability
             matrix, depending on what was provided at training time.
         """
-        sklearn_X, y, nb_features = self._preprocess_sklearn(X, fit_time=False)
-        estimator = self.svm_estimator_.predict(sklearn_X)
-        self.n_features_in_ = nb_features
-        return estimator
+        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
+        return self.svm_estimator_.predict(sklearn_X)
 
     def decision_function(self, X):
         """Evaluates the decision function for the samples in X.
@@ -408,7 +406,7 @@ class TimeSeriesSVR(TimeSeriesSVMMixin, RegressorMixin, BaseEstimator):
 
     kernel : string, optional (default='gak')
          Specifies the kernel type to be used in the algorithm.
-         It must be one of 'gak' or a kernel accepted by ``sklearn.svm.SVC``.
+         It must be one of 'gak' or a kernel accepted by ``sklearn.svm.SVR``.
          If none is given, 'gak' will be used. If a callable is given it is
          used to pre-compute the kernel matrix from data matrices; that matrix
          should be an array of shape ``(n_samples, n_samples)``.
@@ -433,7 +431,7 @@ class TimeSeriesSVR(TimeSeriesSVMMixin, RegressorMixin, BaseEstimator):
           A `RuntimeError` is raised at fit time when computed value is
           close to 0 and therefore not compatible with 'gak' kernel.
 
-        - for other kernels (eg. 'rbf'), 1/n_features will be used.
+        - for other kernels (eg. 'rbf'), defaults to scikit-learn behavior.
 
     coef0 : float, optional (default=0.0)
         Independent term in kernel function.
@@ -585,7 +583,7 @@ class TimeSeriesSVR(TimeSeriesSVMMixin, RegressorMixin, BaseEstimator):
         return self
 
     def predict(self, X):
-        """Predict class for a given set of time series.
+        """Predict the target for a given set of time series.
 
         Parameters
         ----------

@@ -364,14 +364,14 @@ def cdist_ctw(
         The number of jobs to run in parallel.
         ``None`` means 1 unless in a :obj:`joblib.parallel_backend` context.
         ``-1`` means using all processors. See scikit-learn's
-        `Glossary <https://scikit-learn.org/stable/glossary.html#term-n-jobs>`__
+        `Glossary <https://scikit-learn.org/stable/glossary.html#term-n_jobs>`__
         for more details.
     verbose : int, optional (default=0)
         The verbosity level: if non zero, progress messages are printed.
         Above 50, the output is sent to stdout.
         The frequency of the messages increases with the verbosity level.
         If it more than 10, all iterations are reported.
-        `Glossary <https://joblib.readthedocs.io/en/latest/parallel.html#parallel-reference-documentation>`__
+        `Glossary <https://joblib.readthedocs.io/en/latest/generated/joblib.Parallel.html>`__
         for more details.
     be : Backend object or string or None
         Backend. If `be` is an instance of the class `NumPyBackend` or the string `"numpy"`,

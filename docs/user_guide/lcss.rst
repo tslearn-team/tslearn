@@ -43,7 +43,7 @@ the percentage of that value regarding the length of the shortest time series is
 Algorithmic solution
 --------------------
 
-There exists an :math:`O(n^2)` algorithm to compute the solution for this
+There exists an :math:`O(nm)` algorithm to compute the solution for this
 problem (pseudo-code is provided for time series indexed from 1 for
 simplicity):
 
@@ -121,9 +121,10 @@ The corresponding code would be:
 
 The Sakoe-Chiba radius corresponds to the parameter :math:`\delta` mentioned in [1]_,
 it controls how far in time we can go in order to match a given
-point from one time series to a point in another time series.
+point from one time series to a point in another time series. Using it reduces the
+computation complexity to :math:`O(\delta(n + m))`.
 
-Second, the Itakura parallelogram sets a maximum slope :math:`s` for alignment
+Second, the Itakura parallelogram (which does not reduce computational complexity) sets a maximum slope :math:`s` for alignment
 paths, which leads to a parallelogram-shaped constraint:
 
 .. figure:: ../_static/img/itakura.png

@@ -168,7 +168,7 @@ def patch_check(check):
         patched_check = getattr(sklearn_patches, check.func.__name__)
         return partial(patched_check, *check.args, **check.keywords)
 
-    return  check
+    return check
 
 
 BASE_EXPECTED_XFAIL_CHECKS = {
