@@ -22,6 +22,7 @@ Changelogs for this project are recorded in this file since v0.2.0.
   for kernels other than`"gak"` (such as `"rbf"`, `"poly"` and `"sigmoid"`) rather that using GAK bandwidth
   heuristic. ([#826](https://github.com/tslearn-team/tslearn/issues/826))
 * Fix lcss with itakura constraint ([#843](https://github.com/tslearn-team/tslearn/issues/843))
+* `KShape._shape_extraction` now checks eigenvector sign per feature instead of broadcasting across all features on multivariate time series.
 * Consistent early checking of datasets feature size added in `cdist_dtw`, `cdist_soft_dtw`, `cdist_soft_dtw_normalized`, `cdist_gak` and `cdist_frechet`([#834](https://github.com/tslearn-team/tslearn/issues/834))
 * `dtw_barycenter_averaging` no longer returns `NaN` rows, `None` or a barycenter of the wrong size when `init_barycenter` is a series padded with `NaN`
   (for instance a series of a variable length dataset): the padding is now ignored, as in `dtw_barycenter_averaging_subgradient`.
