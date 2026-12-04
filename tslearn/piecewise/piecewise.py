@@ -1,3 +1,5 @@
+import numbers
+
 import numpy
 from scipy.stats import norm
 from sklearn.base import TransformerMixin, BaseEstimator
@@ -15,6 +17,16 @@ __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
 
 def _segment_bounds(sz, n_segments):
     return (numpy.arange(n_segments + 1) * sz) // n_segments
+
+
+def _check_n_segments(n_segments, sz):
+    if (isinstance(n_segments, bool) or not isinstance(n_segments, numbers.Integral)
+            or n_segments < 1):
+        raise ValueError("n_segments must be a positive integer, got "
+                         "{!r}.".format(n_segments))
+    if n_segments > sz:
+        raise ValueError("n_segments ({}) cannot be larger than the length of "
+                         "the time series ({}).".format(n_segments, sz))
 
 
 def _paa_to_symbols(X_paa, breakpoints):
@@ -120,6 +132,7 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
         self.n_segments = n_segments
 
     def _fit(self, X, y=None):
+        _check_n_segments(self.n_segments, X.shape[1])
         self._X_fit_dims_ = numpy.array(X.shape)
         self.n_features_in_ = self._X_fit_dims_[-1].item()
         return self
@@ -145,7 +158,9 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
         n_ts, sz, d = X.shape
         X_transformed = numpy.empty((n_ts, self.n_segments, d))
         for i_ts in range(n_ts):
-            bounds = _segment_bounds(_ts_size(X[i_ts]), self.n_segments)
+            ts_sz = _ts_size(X[i_ts])
+            _check_n_segments(self.n_segments, ts_sz)
+            bounds = _segment_bounds(ts_sz, self.n_segments)
             for i_seg in range(self.n_segments):
                 segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]
                 X_transformed[i_ts, i_seg, :] = segment.mean(axis=0)
@@ -650,7 +665,9 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
         n_ts, sz, d = X.shape
         X_slopes = numpy.empty((n_ts, self.n_segments, d))
         for i_ts in range(n_ts):
-            bounds = _segment_bounds(_ts_size(X[i_ts]), self.n_segments)
+            ts_sz = _ts_size(X[i_ts])
+            _check_n_segments(self.n_segments, ts_sz)
+            bounds = _segment_bounds(ts_sz, self.n_segments)
             for i_seg in range(self.n_segments):
                 segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]
                 X_slopes[i_ts, i_seg, :] = cyslopes(segment)
