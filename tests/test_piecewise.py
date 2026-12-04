@@ -251,3 +251,31 @@ def test_1dsax_distance_opposite_trends():
     reconstructed = sax.inverse_transform(symbols)
     expected = np.linalg.norm(reconstructed[0] - reconstructed[1])
     np.testing.assert_allclose(sax.distance(X[0], X[1]), expected)
+
+
+@pytest.mark.parametrize("model_class,kwargs", [
+    (PiecewiseAggregateApproximation, {}),
+    (SymbolicAggregateApproximation, {"alphabet_size_avg": 3}),
+    (OneD_SymbolicAggregateApproximation,
+     {"alphabet_size_avg": 3, "alphabet_size_slope": 3, "sigma_l": 1.}),
+])
+def test_n_segments_larger_than_series_length(model_class, kwargs):
+    X = to_time_series_dataset([[1., 2., 3.]])
+    with pytest.raises(ValueError, match="cannot be larger than the length"):
+        model_class(n_segments=4, **kwargs).fit_transform(X)
+    # as many segments as time steps is still allowed
+    assert model_class(n_segments=3, **kwargs).fit_transform(X).shape[1] == 3
+
+
+@pytest.mark.parametrize("n_segments", [0, -1, 2.5, "3", None, True])
+def test_invalid_n_segments(n_segments):
+    X = to_time_series_dataset([[1., 2., 3.]])
+    with pytest.raises(ValueError, match="n_segments must be a positive integer"):
+        PiecewiseAggregateApproximation(n_segments=n_segments).fit(X)
+
+
+def test_n_segments_larger_than_shortest_variable_length_series():
+    X = to_time_series_dataset([[1., 2., 3., 4.], [1., 2.]])
+    paa = PiecewiseAggregateApproximation(n_segments=3).fit(X)
+    with pytest.raises(ValueError, match="cannot be larger than the length"):
+        paa.transform(X)
