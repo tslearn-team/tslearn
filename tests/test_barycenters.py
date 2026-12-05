@@ -21,6 +21,22 @@ def test_set_weights():
     np.testing.assert_allclose(w, np.ones((2, )))
 
 
+@pytest.mark.parametrize("barycenter", [
+    tslearn.barycenters.dtw_barycenter_averaging,
+    tslearn.barycenters.dtw_barycenter_averaging_petitjean,
+    tslearn.barycenters.dtw_barycenter_averaging_subgradient,
+])
+def test_dtw_barycenters_list_weights(barycenter):
+    X = [[1., 2., 3.], [3., 4., 5.]]
+    kwargs = {}
+    if barycenter is tslearn.barycenters.dtw_barycenter_averaging_subgradient:
+        kwargs["random_state"] = 0
+    np.testing.assert_allclose(
+        barycenter(X, weights=[3, 1], **kwargs),
+        barycenter(X, weights=np.array([3., 1.]), **kwargs),
+    )
+
+
 def test_euclidean_barycenter():
     n, sz, d = 15, 10, 3
     rng = np.random.RandomState(0)
