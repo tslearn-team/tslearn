@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 
 import pytest
@@ -116,3 +118,28 @@ def test_auto_gamma_non_gak_kernels():
 
         reg = TimeSeriesSVR(kernel=kernel).fit(time_series, labels)
         assert reg.svm_estimator_.gamma == "auto"
+
+
+def test_svc_probability_not_forwarded_when_disabled():
+    # scikit-learn 1.9 deprecated SVC's `probability` parameter and emits a
+    # FutureWarning whenever it is passed, even as False. TimeSeriesSVC used
+    # to always pass it, so every fit warned although no probability
+    # estimate was requested.
+    n, sz, d = 10, 10, 1
+    rng = np.random.RandomState(0)
+    time_series = rng.randn(n, sz, d)
+    labels = np.array([0, 1] * (n // 2))
+
+    for kernel in ["gak", "linear"]:
+        with warnings.catch_warnings(record=True) as record:
+            warnings.simplefilter("always")
+            clf = TimeSeriesSVC(kernel=kernel).fit(time_series, labels)
+        assert not [w for w in record if "probability" in str(w.message)]
+        assert clf.svm_estimator_.get_params()["probability"] is not True
+
+        clf = TimeSeriesSVC(kernel=kernel, probability=True,
+                            random_state=0).fit(time_series, labels)
+        assert clf.svm_estimator_.get_params()["probability"] is True
+        proba = clf.predict_proba(time_series)
+        assert proba.shape == (n, 2)
+        np.testing.assert_allclose(proba.sum(axis=1), 1.)

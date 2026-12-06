@@ -15,6 +15,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 * `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
   fitting finds no core samples. ([#861](https://github.com/tslearn-team/tslearn/issues/861))
+* `TimeSeriesSVC` no longer emits scikit-learn 1.9's `probability` deprecation `FutureWarning`
+  at every fit: the `probability` parameter is now only forwarded to the underlying `SVC`
+  when it is set to `True`.
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
   `OneD_SymbolicAggregateApproximation` now use every time step when the length of a series
   is not a multiple of `n_segments`. Segment lengths differ by at most one. Before, the last
