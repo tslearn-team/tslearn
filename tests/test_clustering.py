@@ -625,7 +625,7 @@ def test_dbscan():
     db.set_params(metric='euclidean')
     db.fit(X)
     np.testing.assert_equal(db.labels_, [-1, -1, -1, -1, -1, -1])
-    np.testing.assert_equal(db.components_, np.array([]).reshape((0, 5)))
+    np.testing.assert_equal(db.components_, np.array([]).reshape((0, 5, 1)))
     np.testing.assert_equal(db.core_ts_indices_, np.array([]))
 
     # Test precomputed
@@ -679,3 +679,17 @@ def test_dbscan():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         TimeSeriesDBSCAN(metric="euclidean", metric_params={'whatever': "trimmed"}).fit(X)
+
+
+@pytest.mark.parametrize("d", [1, 2])
+def test_dbscan_components_shape_without_core_samples(d):
+    X = np.arange(12 * d, dtype=np.float32).reshape(4, 3, d)
+    normalized_X = to_time_series_dataset(X)
+
+    db = TimeSeriesDBSCAN(
+        metric="euclidean", eps=0.01, min_ts=2
+    ).fit(X)
+
+    assert db.core_ts_indices_.size == 0
+    assert db.components_.shape == (0, X.shape[1], d)
+    assert db.components_.dtype == normalized_X.dtype
