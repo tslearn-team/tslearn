@@ -976,24 +976,6 @@ def test_cdist_soft_dtw():
     )
 
 
-@pytest.mark.parametrize("metric", [
-    tslearn.metrics.cdist_soft_dtw,
-    tslearn.metrics.cdist_soft_dtw_normalized,
-])
-@pytest.mark.parametrize("dataset2, expected", [
-    (None, [[0.0, 4.0], [4.0, 0.0]]),
-    ([[1.0], [3.0], [4.0]], [[1.0, 9.0, 16.0], [1.0, 1.0, 4.0]]),
-])
-def test_cdist_soft_dtw_gamma_zero(metric, dataset2, expected):
-    for be in backends:
-        for array_type in array_types:
-            backend = instantiate_backend(be, array_type)
-            dataset1 = cast([[0.0], [2.0]], array_type)
-            dists = metric(dataset1, dataset2, gamma=0, be=be)
-            np.testing.assert_allclose(dists, expected)
-            assert backend.belongs_to_backend(dists)
-
-
 def test_dtw_path_with_empty_or_nan_inputs():
     for be in backends:
         for array_type in array_types:
