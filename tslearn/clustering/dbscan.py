@@ -181,7 +181,7 @@ class TimeSeriesDBSCAN(TimeSeriesMixin, ClusterMixin, BaseEstimator):
             self.components_ = X[self.core_ts_indices_].copy()
         else:
             # no core samples
-            self.components_ = np.empty((0, X.shape[1]))
+            self.components_ = np.empty((0,) + X.shape[1:])
 
         self.n_features_in_ = X.shape[-1]
         return self
