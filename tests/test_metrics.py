@@ -958,11 +958,12 @@ def test_cdist_soft_dtw():
     dataset1 = rng.rand(2, 10, 2)
     dataset2 = rng.rand(2, 10, 2)
 
-    # Gamma = 0, dtw
-    res1 = tslearn.metrics.cdist_dtw(dataset1, dataset2)
+    # Gamma = 0, squared DTW
+    res1 = tslearn.metrics.cdist_dtw(dataset1, dataset2) ** 2
     res2 = tslearn.metrics.cdist_soft_dtw(dataset1, dataset2, gamma=0)
     res3 = tslearn.metrics.cdist_soft_dtw_normalized(dataset1, dataset2, gamma=0)
-    np.testing.assert_array_equal(res1, res2, res3)
+    np.testing.assert_array_equal(res1, res2)
+    np.testing.assert_array_equal(res1, res3)
 
     # Parallel computation
     np.testing.assert_array_equal(

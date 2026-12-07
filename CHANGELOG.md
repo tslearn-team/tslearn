@@ -55,6 +55,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 * `KernelKMeans` no longer keeps the `labels_` of a failed attempt when every initialization leads to an empty cluster. The model is now left unfitted (`labels_` is `None` and `predict` raises `NotFittedError`) and a `ConvergenceWarning` is emitted. ([#788](https://github.com/tslearn-team/tslearn/issues/788))
 * `KShape.fit` now z-normalizes its input, as `predict` already did, so `labels_` matches `predict`
   on the training data when that data was not z-normalized beforehand ([#806](https://github.com/tslearn-team/tslearn/issues/806))
+* `cdist_soft_dtw` and `cdist_soft_dtw_normalized` with `gamma=0` now return squared DTW
+  costs, as documented and as `soft_dtw` does, instead of unsquared DTW distances.
+  `KNeighborsTimeSeries` and `TimeSeriesKMeans` with `metric="softdtw"` and `gamma=0`
+  now also use squared DTW costs.
 
 ### Deprecated
 

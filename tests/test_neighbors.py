@@ -157,8 +157,12 @@ def test_kneighbors_metric_params():
                                                   "alphabet_size_avg": 100}).fit(X)
     np.testing.assert_almost_equal(model_1.kneighbors(return_distance=True),
                                    model_2.kneighbors(return_distance=True))
-    np.testing.assert_almost_equal(model_1.kneighbors(return_distance=True),
-                                   model_3.kneighbors(return_distance=True))
+    # Soft-DTW with gamma=0 is the squared DTW cost: same neighbors,
+    # squared distances
+    dist_1, ind_1 = model_1.kneighbors(return_distance=True)
+    dist_3, ind_3 = model_3.kneighbors(return_distance=True)
+    np.testing.assert_almost_equal(dist_1 ** 2, dist_3)
+    np.testing.assert_array_equal(ind_1, ind_3)
     np.testing.assert_almost_equal(model_1.kneighbors(return_distance=False),
                                    model_4.kneighbors(return_distance=False))
 
