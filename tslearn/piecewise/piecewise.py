@@ -2,7 +2,8 @@ import numbers
 
 import numpy
 from scipy.stats import norm
-from sklearn.base import TransformerMixin, BaseEstimator
+from sklearn.base import TransformerMixin, BaseEstimator, _fit_context
+from sklearn.utils._param_validation import Interval
 from sklearn.utils.validation import check_is_fitted
 
 from tslearn.bases import BaseModelPackage, TimeSeriesMixin
@@ -19,11 +20,13 @@ def _segment_bounds(sz, n_segments):
     return (numpy.arange(n_segments + 1) * sz) // n_segments
 
 
-def _check_n_segments(n_segments, sz):
-    if (isinstance(n_segments, bool) or not isinstance(n_segments, numbers.Integral)
-            or n_segments < 1):
-        raise ValueError("n_segments must be a positive integer, got "
-                         "{!r}.".format(n_segments))
+def _check_n_segments_length(n_segments, sz):
+    """Check that n_segments does not exceed the length of a time series.
+
+    This check is data-dependent, so it cannot be expressed in
+    `_parameter_constraints`: it runs at fit time and, for variable-length
+    datasets, per time series at transform time.
+    """
     if n_segments > sz:
         raise ValueError("n_segments ({}) cannot be larger than the length of "
                          "the time series ({}).".format(n_segments, sz))
@@ -128,15 +131,26 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
        datamining applications. SIGKDD 2000, pp. 285--289.
     """
 
+    # `n_segments` must be a positive integer; this is validated through
+    # sklearn's parameter validation mechanism (`_validate_params`, called
+    # by the `_fit_context` decorator on `fit` and `fit_transform`).
+    # It is inherited by SAX and 1d-SAX. The data-dependent check
+    # (`n_segments` no larger than the series length) cannot be expressed
+    # here and lives in `_check_n_segments_length` instead.
+    _parameter_constraints = {
+        "n_segments": [Interval(numbers.Integral, 1, None, closed="left")],
+    }
+
     def __init__(self, n_segments=1):
         self.n_segments = n_segments
 
     def _fit(self, X, y=None):
-        _check_n_segments(self.n_segments, X.shape[1])
+        _check_n_segments_length(self.n_segments, X.shape[1])
         self._X_fit_dims_ = numpy.array(X.shape)
         self.n_features_in_ = self._X_fit_dims_[-1].item()
         return self
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit(self, X, y=None):
         """Fit a PAA representation.
 
@@ -159,7 +173,7 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
         X_transformed = numpy.empty((n_ts, self.n_segments, d))
         for i_ts in range(n_ts):
             ts_sz = _ts_size(X[i_ts])
-            _check_n_segments(self.n_segments, ts_sz)
+            _check_n_segments_length(self.n_segments, ts_sz)
             bounds = _segment_bounds(ts_sz, self.n_segments)
             for i_seg in range(self.n_segments):
                 segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]
@@ -185,6 +199,7 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
                        check_n_features_only=True)
         return self._transform(X, y)
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit_transform(self, X, y=None, **fit_params):
         """Fit a PAA representation and transform the data accordingly.
 
@@ -344,6 +359,15 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
         self.alphabet_size_avg = alphabet_size_avg
         self.scale = scale
 
+    # `n_segments` is validated through sklearn's parameter validation
+    # mechanism (see `PiecewiseAggregateApproximation`); the other
+    # parameters are deliberately left unvalidated by this class.
+    _parameter_constraints = {
+        **PiecewiseAggregateApproximation._parameter_constraints,
+        "alphabet_size_avg": "no_validation",
+        "scale": "no_validation",
+    }
+
     def __sklearn_is_fitted__(self):
         attributes = ['breakpoints_avg_', 'breakpoints_avg_middle_']
         if self.scale:
@@ -363,6 +387,7 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
 
         return super()._fit(X, y)
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit(self, X, y=None):
         """Fit a SAX representation.
 
@@ -380,6 +405,7 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
         X = check_dims(X)
         return self._fit(X, y)
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit_transform(self, X, y=None, **fit_params):
         """Fit a SAX representation and transform the data accordingly.
 
@@ -605,6 +631,15 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
         self.alphabet_size_slope = alphabet_size_slope
         self.sigma_l = sigma_l
 
+    # `n_segments` is validated through sklearn's parameter validation
+    # mechanism (see `PiecewiseAggregateApproximation`); the other
+    # parameters are deliberately left unvalidated by this class.
+    _parameter_constraints = {
+        **SymbolicAggregateApproximation._parameter_constraints,
+        "alphabet_size_slope": "no_validation",
+        "sigma_l": "no_validation",
+    }
+
     def __sklearn_is_fitted__(self):
         attributes = ['breakpoints_slope_', 'breakpoints_slope_middle_']
         return all(attribute in vars(self) for attribute in attributes) and super().__sklearn_is_fitted__()
@@ -625,6 +660,7 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
                                                       scale=sigma_l)
         return self
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit(self, X, y=None):
         """Fit a 1d-SAX representation.
 
@@ -642,6 +678,7 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
         X = check_dims(X)
         return self._fit(X)
 
+    @_fit_context(prefer_skip_nested_validation=True)
     def fit_transform(self, X, y=None, **fit_params):
         """Fit a 1d-SAX representation and transform the data accordingly.
 
@@ -666,7 +703,7 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
         X_slopes = numpy.empty((n_ts, self.n_segments, d))
         for i_ts in range(n_ts):
             ts_sz = _ts_size(X[i_ts])
-            _check_n_segments(self.n_segments, ts_sz)
+            _check_n_segments_length(self.n_segments, ts_sz)
             bounds = _segment_bounds(ts_sz, self.n_segments)
             for i_seg in range(self.n_segments):
                 segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]

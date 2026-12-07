@@ -267,11 +267,24 @@ def test_n_segments_larger_than_series_length(model_class, kwargs):
     assert model_class(n_segments=3, **kwargs).fit_transform(X).shape[1] == 3
 
 
-@pytest.mark.parametrize("n_segments", [0, -1, 2.5, "3", None, True])
-def test_invalid_n_segments(n_segments):
+@pytest.mark.parametrize("model_class,kwargs", [
+    (PiecewiseAggregateApproximation, {}),
+    (SymbolicAggregateApproximation, {"alphabet_size_avg": 3}),
+    (OneD_SymbolicAggregateApproximation,
+     {"alphabet_size_avg": 3, "alphabet_size_slope": 3, "sigma_l": 1.}),
+])
+@pytest.mark.parametrize("n_segments", [0, -1, 2.5, "3", None])
+def test_invalid_n_segments(model_class, kwargs, n_segments):
+    # Invalid values are rejected by sklearn's parameter validation
+    # (`_parameter_constraints`, an `Interval(Integral, 1, None)`), which
+    # raises `InvalidParameterError`, a subclass of `ValueError`.
+    # Note: `True` is not listed here: like in sklearn itself, it satisfies
+    # the `Integral` interval (it compares equal to 1).
     X = to_time_series_dataset([[1., 2., 3.]])
-    with pytest.raises(ValueError, match="n_segments must be a positive integer"):
-        PiecewiseAggregateApproximation(n_segments=n_segments).fit(X)
+    with pytest.raises(ValueError, match="must be an int in the range"):
+        model_class(n_segments=n_segments, **kwargs).fit(X)
+    with pytest.raises(ValueError, match="must be an int in the range"):
+        model_class(n_segments=n_segments, **kwargs).fit_transform(X)
 
 
 def test_n_segments_larger_than_shortest_variable_length_series():

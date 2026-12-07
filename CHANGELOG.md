@@ -17,7 +17,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
   fitting finds no core samples. ([#861](https://github.com/tslearn-team/tslearn/issues/861))
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
   `OneD_SymbolicAggregateApproximation` now raise a `ValueError` when `n_segments` is not a
-  positive integer or is larger than the length of a series. Before, PAA returned `NaN` for the
+  positive integer or is larger than the length of a series. The static check now relies on
+  sklearn's `_parameter_constraints`; the length-dependent check runs at fit time (and per
+  series at transform time for variable-length datasets). Before, PAA returned `NaN` for the
   empty segments, SAX turned them into arbitrary symbols and 1d-SAX failed with an unrelated
   error from `LinearRegression`.
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
