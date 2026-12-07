@@ -194,7 +194,7 @@ Compute the gradient of the Soft-DTW similarity measure.
     >>> from tslearn.metrics import soft_dtw
     >>> ts1 = torch.tensor([[1.0], [2.0], [3.0]], requires_grad=True)
     >>> ts2 = torch.tensor([[3.0], [4.0], [-3.0]])
-    >>> sim = soft_dtw(ts1, ts2, gamma=1.0, be="pytorch", compute_with_backend=True)
+    >>> sim = soft_dtw(ts1, ts2, gamma=1.0, be="pytorch")
     >>> print(sim)
     tensor(41.1876, dtype=torch.float64, grad_fn=<SelectBackward0>)
     >>> sim.backward()
