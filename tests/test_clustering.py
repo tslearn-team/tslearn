@@ -341,9 +341,8 @@ def test_kmeans_softdtw_gamma_zero_is_squared_dtw():
     rng = np.random.RandomState(0)
     X = rng.randn(10, 5, 3)
     model = TimeSeriesKMeans(n_clusters=2, metric="softdtw",
-                             metric_params={"gamma": 0.1}, max_iter=3,
+                             metric_params={"gamma": 0}, max_iter=3,
                              random_state=0).fit(X)
-    model.set_params(metric_params={"gamma": 0})
     dists = cdist_dtw(X, model.cluster_centers_)
     np.testing.assert_allclose(model.transform(X), dists ** 2)
     np.testing.assert_array_equal(model.predict(X), dists.argmin(axis=1))
