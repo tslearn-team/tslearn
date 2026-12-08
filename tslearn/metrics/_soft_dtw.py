@@ -915,6 +915,7 @@ def _cdist_soft_dtw(
         be = instantiate_backend(dataset1, dataset2)
 
     if math.isclose(gamma, 0.0):
+        # Soft-DTW with gamma=0 is the squared DTW cost, as soft_dtw returns.
         return _cdist_dtw(
             dataset1=dataset1,
             dataset2=dataset2,
@@ -924,7 +925,7 @@ def _cdist_soft_dtw(
             n_jobs=n_jobs,
             verbose=verbose,
             be=be,
-        )
+        ) ** 2
 
     soft_dtw_ = _njit_soft_dtw if be.is_numpy else _soft_dtw
     return _cdist_generic(

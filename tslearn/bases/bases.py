@@ -313,6 +313,11 @@ class BaseModelPackage(object):
         Returns
         -------
         Model instance
+
+        Warnings
+        --------
+        Loading a pickle file can run arbitrary code. Only load files from
+        sources you trust. ``from_hdf5`` and ``from_json`` read data only.
         """
         model = pickle.load(open(path, 'rb'))
         model = cls._byte2string(model)

@@ -312,6 +312,11 @@ def test_softdtw_barycenter():
     sdtw_bar = tslearn.barycenters.softdtw_barycenter(time_series, max_iter=0)
     np.testing.assert_allclose(euc_bar, sdtw_bar)
 
+    # gamma == 0 -> dba
+    dtw_bar = tslearn.barycenters.dtw_barycenter_averaging_petitjean(time_series, max_iter=5)
+    sdtw_bar = tslearn.barycenters.softdtw_barycenter(time_series, gamma=0, max_iter=5)
+    np.testing.assert_allclose(sdtw_bar, dtw_bar)
+
     # Equal length, >0 iterations
     sdtw_bar = tslearn.barycenters.softdtw_barycenter(time_series, max_iter=5)
     ref = np.array([[0.28049395, -0.01190817, -0.06228361],

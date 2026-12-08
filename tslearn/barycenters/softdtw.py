@@ -1,4 +1,5 @@
 # Code for soft DTW is by Mathieu Blondel under Simplified BSD license
+import math
 
 from joblib import Parallel, delayed
 
@@ -16,6 +17,7 @@ from tslearn.preprocessing import TimeSeriesResampler
 from tslearn.utils import to_time_series_dataset
 from tslearn.utils.utils import _check_equal_size, _to_time_series
 
+from .dba import dtw_barycenter_averaging_petitjean
 from .utils import _set_weights
 
 __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
@@ -186,6 +188,18 @@ def softdtw_barycenter(
     .. [1] M. Cuturi, M. Blondel "Soft-DTW: a Differentiable Loss Function for
        Time-Series," ICML 2017.
     """
+    # DTW barycenters
+    if math.isclose(gamma, 0.0):
+        return dtw_barycenter_averaging_petitjean(
+            X,
+            init_barycenter=init,
+            max_iter=max_iter,
+            tol=tol,
+            weights=weights,
+            metric_params=metric_params,
+            n_jobs=n_jobs
+        )
+
     backend = instantiate_backend(X)
     X_ = to_time_series_dataset(X, be=backend)
 

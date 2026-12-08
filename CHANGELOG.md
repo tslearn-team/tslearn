@@ -13,6 +13,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
+  fitting finds no core samples. ([#861](https://github.com/tslearn-team/tslearn/issues/861))
 * `dtw_barycenter_averaging`, `dtw_barycenter_averaging_petitjean` and
   `dtw_barycenter_averaging_subgradient` no longer raise `AttributeError` when `weights` is a list.
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
@@ -24,6 +26,7 @@ Changelogs for this project are recorded in this file since v0.2.0.
   for kernels other than`"gak"` (such as `"rbf"`, `"poly"` and `"sigmoid"`) rather that using GAK bandwidth
   heuristic. ([#826](https://github.com/tslearn-team/tslearn/issues/826))
 * Fix lcss with itakura constraint ([#843](https://github.com/tslearn-team/tslearn/issues/843))
+* `KShape._shape_extraction` now checks eigenvector sign per feature instead of broadcasting across all features on multivariate time series.
 * Consistent early checking of datasets feature size added in `cdist_dtw`, `cdist_soft_dtw`, `cdist_soft_dtw_normalized`, `cdist_gak` and `cdist_frechet`([#834](https://github.com/tslearn-team/tslearn/issues/834))
 * `dtw_barycenter_averaging` no longer returns `NaN` rows, `None` or a barycenter of the wrong size when `init_barycenter` is a series padded with `NaN`
   (for instance a series of a variable length dataset): the padding is now ignored, as in `dtw_barycenter_averaging_subgradient`.
@@ -55,6 +58,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 * `KernelKMeans` no longer keeps the `labels_` of a failed attempt when every initialization leads to an empty cluster. The model is now left unfitted (`labels_` is `None` and `predict` raises `NotFittedError`) and a `ConvergenceWarning` is emitted. ([#788](https://github.com/tslearn-team/tslearn/issues/788))
 * `KShape.fit` now z-normalizes its input, as `predict` already did, so `labels_` matches `predict`
   on the training data when that data was not z-normalized beforehand ([#806](https://github.com/tslearn-team/tslearn/issues/806))
+* `cdist_soft_dtw` and `cdist_soft_dtw_normalized` with `gamma=0` now return squared DTW
+  costs, as documented and as `soft_dtw` does, instead of unsquared DTW distances.
+  `KNeighborsTimeSeries` and `TimeSeriesKMeans` with `metric="softdtw"` and `gamma=0`
+  now also use squared DTW costs.
 
 ### Deprecated
 

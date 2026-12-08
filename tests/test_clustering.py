@@ -336,6 +336,18 @@ def test_kmeans_selects_restart_using_final_centers():
     assert selected.inertia_ == pytest.approx(selected_score)
 
 
+def test_kmeans_softdtw_gamma_zero_is_squared_dtw():
+    # Soft-DTW with gamma=0 is the squared DTW cost
+    rng = np.random.RandomState(0)
+    X = rng.randn(10, 5, 3)
+    model = TimeSeriesKMeans(n_clusters=2, metric="softdtw",
+                             metric_params={"gamma": 0}, max_iter=3,
+                             random_state=0).fit(X)
+    dists = cdist_dtw(X, model.cluster_centers_)
+    np.testing.assert_allclose(model.transform(X), dists ** 2)
+    np.testing.assert_array_equal(model.predict(X), dists.argmin(axis=1))
+
+
 def test_kshape():
     n, sz, d = 15, 10, 3
     rng = np.random.RandomState(0)
@@ -380,6 +392,47 @@ def test_kshape_unnormalized_input():
     X_norm = TimeSeriesScalerMeanVariance().fit_transform(X)
     ks_norm = KShape(n_clusters=3, random_state=0).fit(X_norm)
     np.testing.assert_array_equal(ks.labels_, ks_norm.labels_)
+
+
+def test_kshape_multivariate_centroid_sign():
+    # When channel 0 opposes the remaining channels, sign selection in
+    # _shape_extraction must compare each eigenvector against its own channel
+    # rather than broadcasting across all channels.
+    w = np.array([1.0, 2.0, 4.0, 3.0, 1.0, 0.0])
+    ts = np.stack([w, -w, -w], axis=-1)
+    X = np.repeat(ts[None], 3, axis=0)
+    X_norm = TimeSeriesScalerMeanVariance().fit_transform(X)
+
+    ks = KShape(n_clusters=1, random_state=0).fit(X)
+    np.testing.assert_allclose(ks.cluster_centers_[0], X_norm[0], atol=1e-6)
+    assert ks.inertia_ == pytest.approx(0.0, abs=1e-12)
+
+    # Same check with 2 clusters and noisy multivariate series
+    rng = np.random.RandomState(0)
+    c1 = np.stack(
+        [
+            np.sin(np.linspace(0, 2 * np.pi, 6)),
+            np.cos(np.linspace(0, 2 * np.pi, 6)),
+            -np.cos(np.linspace(0, 2 * np.pi, 6)),
+        ],
+        axis=-1,
+    )
+    X_noisy = np.concatenate(
+        [
+            ts[None] + 0.05 * rng.randn(5, 6, 3),
+            c1[None] + 0.05 * rng.randn(5, 6, 3),
+        ],
+        axis=0,
+    )
+    X_noisy_norm = TimeSeriesScalerMeanVariance().fit_transform(X_noisy)
+    ks2 = KShape(n_clusters=2, n_init=1, random_state=0).fit(X_noisy)
+    for k in range(2):
+        cluster_mean = X_noisy_norm[ks2.labels_ == k].mean(axis=0)
+        for ch in range(3):
+            corr = np.corrcoef(
+                cluster_mean[:, ch], ks2.cluster_centers_[k, :, ch]
+            )[0, 1]
+            assert corr > 0.95
 
 
 @pytest.mark.parametrize("estimator_class", [KShape, TimeSeriesKMeans])
@@ -625,7 +678,7 @@ def test_dbscan():
     db.set_params(metric='euclidean')
     db.fit(X)
     np.testing.assert_equal(db.labels_, [-1, -1, -1, -1, -1, -1])
-    np.testing.assert_equal(db.components_, np.array([]).reshape((0, 5)))
+    np.testing.assert_equal(db.components_, np.array([]).reshape((0, 5, 1)))
     np.testing.assert_equal(db.core_ts_indices_, np.array([]))
 
     # Test precomputed
@@ -679,3 +732,17 @@ def test_dbscan():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         TimeSeriesDBSCAN(metric="euclidean", metric_params={'whatever': "trimmed"}).fit(X)
+
+
+@pytest.mark.parametrize("d", [1, 2])
+def test_dbscan_components_shape_without_core_samples(d):
+    X = np.arange(12 * d, dtype=np.float32).reshape(4, 3, d)
+    normalized_X = to_time_series_dataset(X)
+
+    db = TimeSeriesDBSCAN(
+        metric="euclidean", eps=0.01, min_ts=2
+    ).fit(X)
+
+    assert db.core_ts_indices_.size == 0
+    assert db.components_.shape == (0, X.shape[1], d)
+    assert db.components_.dtype == normalized_X.dtype
