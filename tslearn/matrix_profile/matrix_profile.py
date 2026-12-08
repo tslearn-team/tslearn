@@ -293,7 +293,7 @@ class MatrixProfile(TimeSeriesMixin,
         >>> model = MatrixProfile(subsequence_length=2)
         >>> gen = model.get_matrix_profile_generator(window=11, n_ts=1)
         >>> gen.send(data[:, :10, :]) # Fill window
-        array([], shape=(1, 0), dtype=float64)
+        array([], shape=(1, 0, 1), dtype=float64)
         >>> gen.send(data[:, 10:11, :])
         array([[[0.        ],
                 [0.        ],
