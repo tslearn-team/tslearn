@@ -61,6 +61,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
   `KNeighborsTimeSeries` and `TimeSeriesKMeans` with `metric="softdtw"` and `gamma=0`
   now also use squared DTW costs.
 
+### Added
+
+* `MatrixProfile` can now be used with streamed inputs.
+
 ### Deprecated
 
 * The `NonInvasiveFatalECGThorax1` and `NonInvasiveFatalECGThorax2` dataset names of

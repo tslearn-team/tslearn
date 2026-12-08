@@ -260,6 +260,71 @@ class MatrixProfile(TimeSeriesMixin,
         X = check_dims(X)
         return self._fit(X)._transform(X)
 
+    def get_matrix_profile_generator(self, window, n_ts=1):
+        """
+        Allows streaming incoming timestamps and retrieving
+        windowed matrix profiles.
+
+        Parameters
+        ----------
+        window: int
+            Number of timepoints kept for matrix profile computation.
+
+        n_ts: int (default 1)
+            The number of time series that will be fed into this generator.
+
+        Returns
+        -------
+        generator
+            Use the `send` method of the generator to stream timestamps as they become available and
+            retrieve matrix profiles. This method takes an array-like, shape (n_ts, n_timestamps, n_features),
+            representing freshly aquired data for all timeseries as input. This new data is concatenated with
+            previously sent data, if any, before being croped to the window size, if needed.
+            While the window is being filled, an empty array is returned. As soon as the window is full, returns
+            the matrix profiles as numpy.ndarray of shape (n_ts, output_size, 1) where
+            `ouput_size` is equal to `window - subsequence_length + 1`
+
+            Use n_timestamps = 1 for step by step feeding.
+
+        Examples
+        --------
+        >>> from tslearn.utils import to_time_series_dataset
+        >>> data = to_time_series_dataset([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 1])
+        >>> model = MatrixProfile(subsequence_length=2)
+        >>> gen = model.get_matrix_profile_generator(window=11, n_ts=1)
+        >>> gen.send(data[:, :10, :]) # Fill window
+        array([], shape=(1, 0), dtype=float64)
+        >>> gen.send(data[:, 10:11, :])
+        array([[[0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [0.        ],
+                [1.41421356]]])
+        """
+
+        gen = self._generate_matrix_profile(n_ts, window)
+        next(gen)
+        return gen
+
+    def _generate_matrix_profile(self, n_ts, window):
+        # Currently, We currently don't support using multidimensional inputs
+        d = 1
+        data = np.empty((n_ts, 0, d))
+        incoming_timestamps = yield
+
+        while True:
+            incoming_timestamps = incoming_timestamps.reshape(n_ts, -1, d)
+            data = np.append(data, incoming_timestamps, axis=1)
+            data = data[:, -window:]
+            incoming_timestamps = yield (
+                np.empty((n_ts, 0, d)) if data.shape[1] < window
+                else self.fit_transform(data))
+
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
         tags.input_tags.allow_nan = True
