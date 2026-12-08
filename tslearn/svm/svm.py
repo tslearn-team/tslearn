@@ -145,6 +145,12 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
         See our :ref:`dedicated user guide section <kernels-ml>`
         for more details.
 
+        .. deprecated:: 0.11.0
+            Underlying `scikit-learn` `SVC` estimator deprecated the  `probability`
+            parameter in 1.9.
+            See https://scikit-learn.org/stable/modules/generated/sklearn.svm.SVC.html#sklearn.svm.SVC for
+            alternatives.
+
     tol : float, optional (default=1e-3)
         Tolerance for stopping criterion.
 
@@ -244,7 +250,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
     ICML 2011.
     """
     def __init__(self, C=1.0, kernel="gak", degree=3, gamma="auto", coef0=0.0,
-                 shrinking=True, probability=False, tol=0.001, cache_size=200,
+                 shrinking=True, probability="deprecated", tol=0.001, cache_size=200,
                  class_weight=None, n_jobs=None, verbose=0, max_iter=-1,
                  decision_function_shape="ovr", random_state=None):
         self.C = C
@@ -304,14 +310,14 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
                 "cannot be used with gak kernel."
                 .format(" auto computed" if self.gamma == "auto" else ""))
 
+        probability = {"probability": self.probability} if self.probability != "deprecated" else {}
         self.svm_estimator_ = SVC(
             C=self.C, kernel=self.estimator_kernel_, degree=self.degree,
             gamma=self.gamma_, coef0=self.coef0, shrinking=self.shrinking,
-            probability=self.probability, tol=self.tol,
-            cache_size=self.cache_size, class_weight=self.class_weight,
+            tol=self.tol, cache_size=self.cache_size, class_weight=self.class_weight,
             verbose=self.verbose, max_iter=self.max_iter,
             decision_function_shape=self.decision_function_shape,
-            random_state=self.random_state
+            random_state=self.random_state, **probability
         )
         self.svm_estimator_.fit(sklearn_X, y, sample_weight=sample_weight)
         self.n_features_in_ = nb_features
@@ -327,10 +333,8 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
 
         Returns
         -------
-        array of shape=(n_ts, ) or (n_ts, n_classes), depending on the shape
-        of the label vector provided at training time.
-            Index of the cluster each sample belongs to or class probability
-            matrix, depending on what was provided at training time.
+        array of shape=(n_ts, )
+            Array of predicted class labels
         """
         sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
         return self.svm_estimator_.predict(sklearn_X)

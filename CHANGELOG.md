@@ -67,6 +67,7 @@ Changelogs for this project are recorded in this file since v0.2.0.
   `UCR_UEA_datasets` are deprecated in favor of `NonInvasiveFetalECGThorax1` and
   `NonInvasiveFetalECGThorax2`, the names used by the archive. `list_univariate_datasets`
   now lists the latter.
+* `TimeSeriesSVC` probability parameter is deprecated to follow scikit-learn 1.9. 
 
 ### Removed
 
