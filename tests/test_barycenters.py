@@ -323,3 +323,12 @@ def test_softdtw_barycenter():
     time_series[-1, -2:, :] = np.nan
     sdtw_bar = tslearn.barycenters.softdtw_barycenter(time_series, max_iter=5)
     assert sdtw_bar.shape == (sz, d)
+
+
+@pytest.mark.parametrize("kwargs", [{"max_iter": 0}, {"max_iter": -1},
+                                    {"n_init": 0}, {"n_init": -1}])
+def test_dba_invalid_max_iter_n_init(kwargs):
+    """DBA must raise on non-positive max_iter/n_init instead of returning None."""
+    time_series = np.array([[[1.0], [2.0], [3.0]], [[1.0], [2.0], [4.0]]])
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        tslearn.barycenters.dtw_barycenter_averaging(time_series, **kwargs)

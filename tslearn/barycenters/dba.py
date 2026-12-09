@@ -604,6 +604,14 @@ def dtw_barycenter_averaging(
        for Averaging in Dynamic Time Warping Spaces.
        Pattern Recognition, 74, 340-358.
     """
+    if max_iter < 1:
+        raise ValueError(
+            "max_iter must be a positive integer, got {}".format(max_iter)
+        )
+    if n_init < 1:
+        raise ValueError(
+            "n_init must be a positive integer, got {}".format(n_init)
+        )
     best_cost = numpy.inf
     best_barycenter = None
     for i in range(n_init):
