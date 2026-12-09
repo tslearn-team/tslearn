@@ -18,6 +18,16 @@ from ._masks import (
 from .utils import _local_squared_dist, _njit_local_squared_dist
 
 
+def _check_eps(eps):
+    """Validate the LCSS matching threshold ``eps``.
+
+    ``eps`` is a maximum matching distance, so it must be non-negative; a
+    negative or NaN value makes even identical series score 0 similarity.
+    """
+    if eps < 0 or eps != eps:  # eps != eps catches NaN
+        raise ValueError("eps must be non-negative")
+
+
 def lcss(
     s1,
     s2,
@@ -123,6 +133,7 @@ def lcss(
             IEEE Computer Society, USA, 673.
 
     """
+    _check_eps(eps)
     be = instantiate_backend(be, s1, s2)
     s1 = to_time_series(s1, remove_nans=True, be=be)
     s2 = to_time_series(s2, remove_nans=True, be=be)
@@ -345,6 +356,7 @@ def lcss_path(
             IEEE Computer Society, USA, 673.
 
     """
+    _check_eps(eps)
     be = instantiate_backend(be, s1, s2)
     s1 = to_time_series(s1, remove_nans=True, be=be)
     s2 = to_time_series(s2, remove_nans=True, be=be)
@@ -563,6 +575,7 @@ def lcss_path_from_metric(
     .. _scipy: https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.pdist.html
 
     """  # noqa: E501
+    _check_eps(eps)
     be = instantiate_backend(be, s1, s2)
 
     compute_mask_ = _njit_compute_mask if be.is_numpy else _compute_mask

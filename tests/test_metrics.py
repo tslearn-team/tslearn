@@ -1308,3 +1308,15 @@ def test_cdist_feature_size_mismatch(func):
 
     with pytest.raises(ValueError, match="same feature size"):
         func(dataset1, dataset2)
+
+
+@pytest.mark.parametrize("eps", [-0.5, float("nan")])
+def test_lcss_negative_eps(eps):
+    """A negative/NaN matching threshold must raise instead of scoring identical series 0."""
+    x = np.array([[0.0], [1.0], [2.0], [3.0]])
+    with pytest.raises(ValueError, match="eps must be non-negative"):
+        tslearn.metrics.lcss(x, x, eps=eps)
+    with pytest.raises(ValueError, match="eps must be non-negative"):
+        tslearn.metrics.lcss_path(x, x, eps=eps)
+    with pytest.raises(ValueError, match="eps must be non-negative"):
+        tslearn.metrics.lcss_path_from_metric(x, x, eps=eps)
