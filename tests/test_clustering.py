@@ -746,3 +746,18 @@ def test_dbscan_components_shape_without_core_samples(d):
     assert db.core_ts_indices_.size == 0
     assert db.components_.shape == (0, X.shape[1], d)
     assert db.components_.dtype == normalized_X.dtype
+
+
+@pytest.mark.parametrize("param", ["n_init", "max_iter"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_clustering_invalid_n_init_max_iter(param, value):
+    """n_init/max_iter < 1 must raise instead of crashing or silently not fitting."""
+    X = np.random.RandomState(0).randn(6, 10, 1)
+    for estimator in [
+        TimeSeriesKMeans(n_clusters=2, metric="euclidean", random_state=0),
+        KernelKMeans(n_clusters=2, kernel="rbf", random_state=0),
+        KShape(n_clusters=2, random_state=0),
+    ]:
+        estimator.set_params(**{param: value})
+        with pytest.raises(ValueError, match=param):
+            estimator.fit(X)

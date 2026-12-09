@@ -383,6 +383,20 @@ def silhouette_samples(X, labels, metric=None, metric_params=None,
                                       metric="precomputed")
 
 
+def _check_n_init_max_iter(n_init, max_iter):
+    """Validate the ``n_init`` and ``max_iter`` clustering parameters.
+
+    Both must be at least 1: ``n_init=0`` runs no initialization at all (and
+    misleadingly reports an empty-cluster failure), while ``max_iter=0``
+    either crashes with ``UnboundLocalError`` or silently returns the
+    initialization without any iteration.
+    """
+    if n_init < 1:
+        raise ValueError("n_init=%d should be >= 1" % n_init)
+    if max_iter < 1:
+        raise ValueError("max_iter=%d should be >= 1" % max_iter)
+
+
 def _check_initial_guess(init, n_clusters):
     if hasattr(init, '__array__'):
         assert init.shape[0] == n_clusters, \

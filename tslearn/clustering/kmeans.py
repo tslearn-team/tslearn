@@ -36,6 +36,7 @@ from .utils import (
     TimeSeriesCentroidBasedClusteringMixin,
     _check_full_length,
     _check_initial_guess,
+    _check_n_init_max_iter,
     _check_no_empty_cluster,
     _compute_inertia,
 )
@@ -341,6 +342,7 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
             default, all time series weights are equal.
         """
 
+        _check_n_init_max_iter(self.n_init, self.max_iter)
         X = check_array(X, allow_nd=True, force_all_finite=False)
         X = check_dims(X)
 
@@ -808,6 +810,7 @@ class TimeSeriesKMeans(
             Ignored
         """
 
+        _check_n_init_max_iter(self.n_init, self.max_iter)
         X = check_array(
             X,
             allow_nd=True,

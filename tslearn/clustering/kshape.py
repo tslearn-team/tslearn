@@ -11,7 +11,7 @@ from tslearn.bases import BaseModelPackage
 
 from .utils import (TimeSeriesCentroidBasedClusteringMixin,
                     _check_no_empty_cluster, _compute_inertia,
-                    _check_initial_guess, EmptyClusterError)
+                    _check_initial_guess, _check_n_init_max_iter, EmptyClusterError)
 
 __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
 
@@ -204,6 +204,7 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
         y
             Ignored
         """
+        _check_n_init_max_iter(self.n_init, self.max_iter)
         X = check_array(X, allow_nd=True)
 
         if hasattr(self.init, '__array__'):
