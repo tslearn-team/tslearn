@@ -1308,3 +1308,20 @@ def test_cdist_feature_size_mismatch(func):
 
     with pytest.raises(ValueError, match="same feature size"):
         func(dataset1, dataset2)
+
+
+@pytest.mark.parametrize("gamma", [-1.0, float("nan")])
+def test_soft_dtw_negative_gamma(gamma):
+    """Negative/NaN gamma must raise instead of silently returning NaN."""
+    x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    y = np.array([1.0, 2.0, 4.0, 4.0, 6.0])
+    with pytest.raises(ValueError, match="gamma must be non-negative"):
+        tslearn.metrics.soft_dtw(x, y, gamma=gamma)
+    with pytest.raises(ValueError, match="gamma must be non-negative"):
+        tslearn.metrics.soft_dtw_normalized(x, y, gamma=gamma)
+    with pytest.raises(ValueError, match="gamma must be non-negative"):
+        tslearn.metrics.soft_dtw_alignment(x, y, gamma=gamma)
+    with pytest.raises(ValueError, match="gamma must be non-negative"):
+        tslearn.metrics.cdist_soft_dtw([x, y], gamma=gamma)
+    with pytest.raises(ValueError, match="gamma must be non-negative"):
+        tslearn.metrics.cdist_soft_dtw_normalized([x, y], gamma=gamma)

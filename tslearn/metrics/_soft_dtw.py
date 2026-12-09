@@ -37,6 +37,19 @@ from .utils import (
 )
 
 
+def _check_gamma(gamma):
+    """Validate the soft-DTW smoothing parameter.
+
+    ``gamma`` must be non-negative: ``gamma=0`` is the documented DTW limit,
+    while a negative (or NaN) value makes the soft-min undefined and silently
+    yields NaN distances.
+    """
+    if gamma < 0 or math.isnan(gamma):
+        raise ValueError(
+            "gamma must be non-negative, got {}".format(gamma)
+        )
+
+
 def soft_dtw(
         s1,
         s2,
@@ -183,6 +196,7 @@ def soft_dtw(
 
     global_constraint_ = GLOBAL_CONSTRAINT_CODE[global_constraint]
 
+    _check_gamma(gamma)
     if math.isclose(gamma, 0.0):
         dtw_ = _njit_dtw if be.is_numpy else _dtw
         return dtw_(s1, s2, global_constraint_, sakoe_chiba_radius, itakura_max_slope) ** 2
@@ -331,6 +345,7 @@ def soft_dtw_normalized(
 
     global_constraint_ = GLOBAL_CONSTRAINT_CODE[global_constraint]
 
+    _check_gamma(gamma)
     if math.isclose(gamma, 0.0):
         dtw_ = _njit_dtw if be.is_numpy else _dtw
         return dtw_(s1, s2, global_constraint_, sakoe_chiba_radius, itakura_max_slope) ** 2
@@ -657,6 +672,7 @@ def soft_dtw_alignment(
 
     global_constraint_ = GLOBAL_CONSTRAINT_CODE[global_constraint]
 
+    _check_gamma(gamma)
     if math.isclose(gamma, 0.0):
         dtw_path_ = _njit_dtw_path if be.is_numpy else _dtw_path
         dist, path = dtw_path_(
@@ -914,6 +930,7 @@ def _cdist_soft_dtw(
     if be is None:
         be = instantiate_backend(dataset1, dataset2)
 
+    _check_gamma(gamma)
     if math.isclose(gamma, 0.0):
         # Soft-DTW with gamma=0 is the squared DTW cost, as soft_dtw returns.
         return _cdist_dtw(
@@ -1147,6 +1164,7 @@ def _cdist_soft_dtw_normalized(
     )
 
     # DTW case, no need for normalization
+    _check_gamma(gamma)
     if math.isclose(gamma, 0.0):
         return cdist
 
