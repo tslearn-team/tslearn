@@ -69,8 +69,6 @@ jobs:
   - script: |
       set -xe
       python --version
-      brew install openblas  # required due to https://github.com/numpy/numpy/issues/15947
-      export OPENBLAS=$(brew --prefix openblas)
       python -m pip install --no-cache-dir --upgrade pip
       python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu .[tests,all_features]
     displayName: 'Install tslearn all_features and dependencies for tests'
@@ -109,8 +107,6 @@ jobs:
   - script: |
       set -xe
       python --version
-      brew install openblas  # required due to https://github.com/numpy/numpy/issues/15947
-      export OPENBLAS=$(brew --prefix openblas)
       python -m pip install --no-cache-dir --upgrade pip
       python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu .[tests,all_features]
     displayName: 'Install tslearn all_features and dependencies for tests'
