@@ -18,6 +18,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 * `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
   fitting finds no core samples. ([#861](https://github.com/tslearn-team/tslearn/issues/861))
+* `dtw_barycenter_averaging`, `dtw_barycenter_averaging_petitjean` and
+  `dtw_barycenter_averaging_subgradient` no longer raise `AttributeError` when `weights` is a list.
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
   `OneD_SymbolicAggregateApproximation` now use every time step when the length of a series
   is not a multiple of `n_segments`. Segment lengths differ by at most one. Before, the last
