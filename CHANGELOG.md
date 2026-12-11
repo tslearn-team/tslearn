@@ -10,7 +10,12 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Added
+
+* `UCR_UEA_datasets.load_dataset` now reads datasets provided only in the sktime/aeon `.ts` format
+  (for instance `DuckDuckGeese`) when no TXT or ARFF files are available. Missing values (`?`) and
+  series of unequal lengths are padded with `NaN`, and `@timeStamps true` raises an error.
+  ([#282](https://github.com/tslearn-team/tslearn/issues/282))
 
 ## [v0.11.0]
 
