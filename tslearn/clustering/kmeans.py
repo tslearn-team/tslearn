@@ -840,10 +840,7 @@ class TimeSeriesKMeans(
             and self.init == "k-means++"
             and self.metric == "euclidean"
         ):
-            n_ts, sz, d = X_.shape
-            x_squared_norms = cdist(
-                X_.reshape((n_ts, -1)), numpy.zeros((1, sz * d)), metric="sqeuclidean"
-            ).reshape((1, -1))
+            x_squared_norms = numpy.linalg.norm(X_, axis = (1, 2)) ** 2
         else:
             x_squared_norms = None
         _check_initial_guess(self.init, self.n_clusters)
