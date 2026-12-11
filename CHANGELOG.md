@@ -8,6 +8,9 @@ and this project adheres to
 
 Changelogs for this project are recorded in this file since v0.2.0.
 
+## [Towards v0.12.0]
+
+* Nothing new yet
 
 ## [v0.11.0]
 
