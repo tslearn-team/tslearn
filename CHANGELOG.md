@@ -13,6 +13,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `AutoVARIMA` now counts `n_features**2` coefficients per AR or MA lag and `n_features`
+  intercepts in its AIC, and the VARIMA likelihood spreads the residual variance over all
+  features. Before, multivariate white noise was routinely assigned spurious AR or MA terms.
+  `VARIMA.lle_` changes for multivariate data; univariate results are unchanged.
 * `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
   fitting finds no core samples. ([#861](https://github.com/tslearn-team/tslearn/issues/861))
 * `PiecewiseAggregateApproximation`, `SymbolicAggregateApproximation` and
