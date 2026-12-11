@@ -191,8 +191,8 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
         Labels of each point
 
     inertia_ : float
-        Sum of distances of samples to their closest cluster center (computed
-        using the kernel trick).
+        Sum of squared distances of samples to their closest cluster center
+        in the kernel feature space (computed using the kernel trick).
 
     sample_weight_ : numpy.ndarray
         The weight given to each sample from the data provided to fit.
@@ -260,8 +260,19 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
 
     def _get_model_params(self):
         params = super()._get_model_params()
-        params.update({"_X_fit": self._X_fit})
+        params.update({"_X_fit": self._X_fit,
+                       "_centroids_sq_norm": self._centroids_sq_norm})
         return params
+
+    @staticmethod
+    def _organize_model(cls, model):
+        inst = super()._organize_model(cls, model)
+        if getattr(inst, "_centroids_sq_norm", None) is None:
+            # Model saved by a version that did not store the centroid norms
+            inst._centroids_sq_norm = inst._compute_centroids_sq_norm(
+                inst._get_kernel(inst._X_fit)
+            )
+        return inst
 
     def _get_kernel_params(self):
         if self.kernel_params is None:
@@ -301,6 +312,7 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
 
     def _fit_one_init(self, K, rs):
         n_samples = K.shape[0]
+        K_diag = numpy.diag(K)
 
         self.labels_ = rs.randint(self.n_clusters, size=n_samples)
 
@@ -309,7 +321,8 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
 
         for it in range(self.max_iter):
             dist.fill(0)
-            self._compute_dist(K, dist)
+            centroids_sq_norm = self._compute_centroids_sq_norm(K)
+            self._compute_dist(K, dist, centroids_sq_norm, K_diag)
             self.labels_ = dist.argmin(axis=1)
             _check_no_empty_cluster(self.labels_, self.n_clusters)
             self.inertia_ = self._compute_inertia(dist)
@@ -354,6 +367,7 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
         self.inertia_ = None
         self.sample_weight_ = None
         self._X_fit = None
+        self._centroids_sq_norm = None
         # n_iter_ will contain the number of iterations the most
         # successful run required.
         self.n_iter_ = 0
@@ -396,6 +410,7 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
         if n_successful > 0:
             self.labels_ = last_correct_labels
             self.inertia_ = min_inertia
+            self._centroids_sq_norm = self._compute_centroids_sq_norm(K)
             self._X_fit = X
             self.n_features_in_ = X.shape[-1]
         else:
@@ -415,10 +430,16 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
             )
         return self
 
-    def _compute_dist(self, K, dist):
-        """Compute a n_samples x n_clusters distance matrix using the kernel
-        trick."""
+    def _compute_centroids_sq_norm(self, K):
+        """Compute the squared norms of the cluster centroids in the kernel
+        feature space.
+
+        `K` is the Gram matrix of the training time series. A centroid is the
+        weighted mean of the feature maps of the cluster members, so its
+        squared norm is the weighted mean of `K` over pairs of members.
+        """
         sw = self.sample_weight_
+        centroids_sq_norm = numpy.empty(self.n_clusters)
 
         for j in range(self.n_clusters):
             mask = self.labels_ == j
@@ -428,10 +449,29 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
                     "try smaller n_cluster or better " "kernel parameters"
                 )
 
-            # NB: we use a normalized kernel so k(x,x) = 1 for all x
-            # (including the centroid)
+            w = sw[mask]
+            centroids_sq_norm[j] = (
+                w.dot(K[numpy.ix_(mask, mask)]).dot(w) / w.sum() ** 2
+            )
+        return centroids_sq_norm
+
+    def _compute_dist(self, K, dist, centroids_sq_norm, K_diag=0.):
+        """Compute a n_samples x n_clusters matrix of squared distances to the
+        cluster centroids in the kernel feature space (kernel trick).
+
+        `K` holds the kernel values between the samples and the training time
+        series, and `K_diag` the kernel value k(x, x) of each sample. The
+        latter does not depend on the cluster: it can be left out when the
+        distances are only used to find the closest centroid.
+        """
+        sw = self.sample_weight_
+
+        for j in range(self.n_clusters):
+            mask = self.labels_ == j
             dist[:, j] = (
-                2 - 2 * numpy.sum(sw[mask] * K[:, mask], axis=1) / sw[mask].sum()
+                K_diag
+                - 2 * numpy.sum(sw[mask] * K[:, mask], axis=1) / sw[mask].sum()
+                + centroids_sq_norm[j]
             )
 
     @staticmethod
@@ -479,7 +519,8 @@ class KernelKMeans(TimeSeriesMixin, ClusterMixin, BaseEstimator, BaseModelPackag
         K = self._get_kernel(X, self._X_fit)
         n_samples = X.shape[0]
         dist = numpy.zeros((n_samples, self.n_clusters))
-        self._compute_dist(K, dist)
+        # k(x, x) is left out as it does not change the closest centroid
+        self._compute_dist(K, dist, self._centroids_sq_norm)
         return dist.argmin(axis=1)
 
     def __sklearn_tags__(self):
