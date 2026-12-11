@@ -276,6 +276,24 @@ def test_AutoVARIMA():
     )
 
 
+@pytest.mark.parametrize("seed", [0, 1, 3])
+def test_AutoVARIMA_order_selection_multivariate(seed):
+    # The AIC must count n_features**2 coefficients per lag, otherwise
+    # multivariate white noise gets spurious AR or MA terms.
+    rng = np.random.RandomState(seed)
+    noise = rng.normal(size=(5, 100, 3))
+    model = AutoVARIMA(max_p=2, max_q=2, max_d=0).fit(noise)
+    assert (model.best_estimator_.p, model.best_estimator_.q) == (0, 0)
+
+    # A VAR(1) process should get order (1, 0)
+    var1 = np.zeros((5, 100, 3))
+    innovations = rng.normal(size=(5, 100, 3))
+    for t in range(1, 100):
+        var1[:, t] = 0.5 * var1[:, t - 1] + innovations[:, t]
+    model = AutoVARIMA(max_p=2, max_q=2, max_d=0).fit(var1)
+    assert (model.best_estimator_.p, model.best_estimator_.q) == (1, 0)
+
+
 def test_verbosity(capteesys):
     data = random_walks(n_ts=10, sz=100, random_state=0)
 
