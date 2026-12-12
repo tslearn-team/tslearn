@@ -14,6 +14,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [v0.11.0]
 
+### Added
+
+* `dtw_subsequence_path` and `subsequence_cost_matrix` accept `global_constraint="sakoe_chiba"` and `sakoe_chiba_radius`. The band is measured from the position where the match starts. Default behaviour is unchanged ([#337](https://github.com/tslearn-team/tslearn/issues/337))
+
 ### Fixed
 
 * `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
