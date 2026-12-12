@@ -146,6 +146,54 @@ def test_kernel_kmeans_all_inits_empty_cluster():
     np.testing.assert_array_equal(model.predict(X), model.labels_)
 
 
+@pytest.mark.parametrize("kernel, X, X_new, phi", [
+    # Linear kernel: phi(x) = x, so kernel k-means is k-means on X
+    ("linear",
+     [[0., 0.], [.1, 0.], [.2, .1], [10., 10.], [10.1, 10.], [10.2, 10.1]],
+     [[.05, .05], [9.9, 10.]],
+     lambda Z: Z),
+    # Cosine kernel: phi(x) = x / |x|, so k(x, x) = 1 for all x
+    ("cosine",
+     [[1., .1], [2., .3], [3., .1], [.1, 1.], [.2, 3.], [.1, 2.]],
+     [[1., 0.], [0., 1.]],
+     lambda Z: Z / np.linalg.norm(Z, axis=1, keepdims=True)),
+])
+@pytest.mark.parametrize("sample_weight", [None, [1., 3., 1., 2., 1., 1.]])
+def test_kernel_kmeans_feature_space_distances(kernel, X, X_new, phi,
+                                               sample_weight):
+    # The feature map phi of these kernels is explicit, so kernel k-means can
+    # be checked against k-means on phi(X): each time series is closest to
+    # the weighted mean of phi over its cluster, and inertia_ is the sum of
+    # the squared distances to these centroids.
+    X = np.array(X)[:, :, None]
+    X_new = np.array(X_new)[:, :, None]
+    weights = np.ones(len(X)) if sample_weight is None else sample_weight
+    model = KernelKMeans(n_clusters=2, kernel=kernel, random_state=0)
+    model.fit(X, sample_weight=sample_weight)
+
+    labels = model.labels_
+    assert labels[0] == labels[1] == labels[2] != labels[3] == labels[4] \
+        == labels[5]
+
+    features = phi(X[:, :, 0])
+    centroids = np.array([
+        np.average(features[labels == j], axis=0,
+                   weights=np.asarray(weights)[labels == j])
+        for j in range(2)
+    ])
+    sq_dist = cdist(features, centroids, "sqeuclidean")
+    np.testing.assert_array_equal(sq_dist.argmin(axis=1), labels)
+    np.testing.assert_allclose(model.inertia_, sq_dist.min(axis=1).sum())
+
+    np.testing.assert_array_equal(model.predict(X), labels)
+    np.testing.assert_array_equal(
+        model.predict(X_new),
+        cdist(phi(X_new[:, :, 0]), centroids, "sqeuclidean").argmin(axis=1)
+    )
+    np.testing.assert_array_equal(model.predict(X_new),
+                                  [labels[0], labels[3]])
+
+
 def test_kmeans():
     n, sz, d = 15, 10, 3
     rng = np.random.RandomState(0)

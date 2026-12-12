@@ -1,3 +1,4 @@
+import json
 import tempfile
 import os
 
@@ -142,6 +143,26 @@ def test_serialize_global_alignment_kernel_kmeans(kernel_params):
     gak_km.fit(X)
 
     _check_params_predict(gak_km, X, ['predict'])
+
+
+def test_deserialize_kernel_kmeans_without_centroid_norms(tmp_path):
+    # Models saved by previous versions do not store the squared norms of
+    # the cluster centroids: they are computed again at load time.
+    X = numpy.random.RandomState(0).randn(15, 10, 3)
+    gak_km = KernelKMeans(n_clusters=3, max_iter=5, random_state=0).fit(X)
+
+    path = os.path.join(tmp_path, "KernelKMeans.json")
+    gak_km.to_json(path)
+    with open(path) as f:
+        model = json.load(f)
+    del model["model_params"]["_centroids_sq_norm"]
+    with open(path, "w") as f:
+        json.dump(model, f)
+
+    loaded = KernelKMeans.from_json(path)
+    numpy.testing.assert_allclose(loaded._centroids_sq_norm,
+                                  gak_km._centroids_sq_norm)
+    numpy.testing.assert_array_equal(loaded.predict(X), gak_km.predict(X))
 
 
 def test_serialize_timeserieskmeans():

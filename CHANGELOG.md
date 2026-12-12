@@ -10,7 +10,13 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Fixed
+
+* `KernelKMeans` now assigns each time series to the closest cluster centroid in the kernel
+  feature space, as in kernel k-means. The squared distance ignored the squared norm of the
+  centroid and assumed `k(x, x) = 1`. With `kernel="linear"`, two well separated groups were
+  therefore not recovered. With normalized kernels such as `"gak"` or `"rbf"`, `inertia_` was
+  overestimated and some time series were assigned to a farther centroid.
 
 ## [v0.11.0]
 
