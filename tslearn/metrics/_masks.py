@@ -13,6 +13,10 @@ GLOBAL_CONSTRAINT_CODE = {None: 0, "": 0, "itakura": 1, "sakoe_chiba": 2}
 def __make_sakoe_chiba_mask(backend):
 
     def _sakoe_chiba_mask_generic(sz1, sz2, radius=1):
+        if radius < 0:
+            raise ValueError(
+                "'sakoe_chiba_radius' must be a non-negative integer."
+            )
         mask = backend.full((sz1, sz2), False)
         if sz1 > sz2:
             width = sz1 - sz2 + radius
@@ -49,7 +53,8 @@ def sakoe_chiba_mask(sz1, sz2, radius=1, be=None):
     sz2 : int
         The size of the second time series.
     radius : int
-        The radius of the band.
+        The radius of the band. It must be a non-negative integer, a negative
+        value raises a `ValueError`.
     be : Backend object or string or None
         Backend. If `be` is an instance of the class `NumPyBackend` or the string `"numpy"`,
         the NumPy backend is used.
@@ -71,6 +76,11 @@ def sakoe_chiba_mask(sz1, sz2, radius=1, be=None):
            [ True,  True,  True,  True],
            [False,  True,  True,  True]])
     """
+    if radius < 0:
+        raise ValueError(
+            "'sakoe_chiba_radius' must be a non-negative integer, "
+            f"got {radius}."
+        )
     be = instantiate_backend(be)
     if be.is_numpy:
         return _njit_sakoe_chiba_mask(
@@ -233,6 +243,7 @@ def compute_mask(
         two. In this case, if `global_constraint` corresponds to no global
         constraint, a `RuntimeWarning` is raised and no global constraint is
         used.
+        A negative radius raises a `ValueError`.
     itakura_max_slope : float or None (default: None)
         Maximum slope for the Itakura parallelogram constraint.
         If None and `global_constraint` is set to 1 (itakura), a maximum slope
@@ -279,6 +290,12 @@ def compute_mask(
            spoken word recognition," IEEE Transactions on Acoustics, Speech and
            Signal Processing, vol. 26(1), pp. 43--49, 1978.
     """
+    if sakoe_chiba_radius is not None and sakoe_chiba_radius < 0:
+        raise ValueError(
+            "'sakoe_chiba_radius' must be a non-negative integer, "
+            f"got {sakoe_chiba_radius}."
+        )
+
     be = instantiate_backend(be, s1, s2)
 
     # The output mask will be of shape (sz1, sz2)

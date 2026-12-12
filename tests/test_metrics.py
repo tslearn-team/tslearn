@@ -23,6 +23,52 @@ except ImportError:
     array_types = ["numpy", "list"]
 
 
+def test_sakoe_chiba_radius_must_be_non_negative():
+    """A negative Sakoe-Chiba radius used to produce an empty band, which made
+    every constrained metric return a silent nonsense value (inf for dtw, ctw
+    and frechet, 0 for lcss) instead of rejecting the parameter."""
+    s1 = [1.0, 2.0, 3.0, 4.0]
+    s2 = [1.0, 2.0, 3.0, 4.0]
+    for be in backends:
+        with pytest.raises(ValueError):
+            tslearn.metrics.sakoe_chiba_mask(4, 4, radius=-1, be=be)
+        with pytest.raises(ValueError):
+            tslearn.metrics.compute_mask(
+                4, 4, global_constraint="sakoe_chiba", sakoe_chiba_radius=-1, be=be
+            )
+        for metric in (
+            tslearn.metrics.dtw,
+            tslearn.metrics.dtw_path,
+            tslearn.metrics.ctw,
+            tslearn.metrics.frechet,
+        ):
+            with pytest.raises(ValueError):
+                metric(
+                    s1,
+                    s2,
+                    global_constraint="sakoe_chiba",
+                    sakoe_chiba_radius=-1,
+                    be=be,
+                )
+        with pytest.raises(ValueError):
+            tslearn.metrics.lcss(
+                s1,
+                s2,
+                eps=1,
+                global_constraint="sakoe_chiba",
+                sakoe_chiba_radius=-1,
+                be=be,
+            )
+
+        # A non-negative radius is still accepted
+        np.testing.assert_allclose(
+            tslearn.metrics.dtw(
+                s1, s2, global_constraint="sakoe_chiba", sakoe_chiba_radius=0, be=be
+            ),
+            0.0,
+        )
+
+
 def test_dtw_accumulated_matrix():
     for be in backends:
         for array_type in array_types:
