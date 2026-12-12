@@ -126,6 +126,22 @@ def test_shapelet_lengths():
         clf.transform(to_time_series_dataset([1] * (smallest_shapelet -1)))
 
 
+@pytest.mark.parametrize("first_length, second_length", [(20, 40), (40, 20)])
+def test_refit_series_length(first_length, second_length):
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+    clf = shapelets.LearningShapelets(
+        n_shapelets_per_size={3: 1}, max_iter=1, scale=True, random_state=0
+    )
+    X = np.random.RandomState(0).randn(2, max(first_length, second_length), 1)
+    y = [0, 1]
+
+    clf.fit(X[:, :first_length], y)
+    clf.fit(X[:, :second_length], y)
+    assert clf.predict(X[:, :second_length]).shape == (2,)
+    with pytest.raises(ValueError, match="maximum allowed size"):
+        clf.predict(np.zeros((2, second_length + 1, 1)))
+
+
 def test_series_lengths():
     shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
 
