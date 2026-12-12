@@ -10,7 +10,7 @@ from .datasets import in_file_string_replace, extract_from_zip_url
 
 BASE_URL = "https://www.timeseriesclassification.com/aeon-toolkit/"
 
-SUPPORTED_EXT = ["txt", "arff"]
+SUPPORTED_EXT = ["txt", "arff", "ts"]
 
 # Deprecated dataset names, mapped to their current name.
 DEPRECATED_NAMES = {
@@ -256,6 +256,13 @@ class UCR_UEA_datasets:
     def load_dataset(self, dataset_name):
         """Load a dataset from the UCR/UEA archive from its name.
 
+        Files are read in the TXT, ARFF or sktime/aeon TS format, in this
+        order of preference. Training and test data must be available in the
+        same format. Series with missing values or of different lengths are
+        padded with NaN. Labels are integers when read from TXT files and
+        strings otherwise. Series with explicit time stamps (`@timeStamps
+        true` in TS files) are not supported.
+
         On failure, `None` is returned for each of the four values and a
         `RuntimeWarning` is printed.
 
@@ -326,8 +333,8 @@ class UCR_UEA_datasets:
                 return None, None, None, None
 
         try:
-            # if both TXT and ARFF files are provided, the TXT versions are
-            # used
+            # if several formats are provided, the first one of SUPPORTED_EXT
+            # is used (TXT, then ARFF, then TS)
             # both training and test data must be available in the same format
             for ext in SUPPORTED_EXT:
                 if self._has_files(dataset_name, ext=ext):
@@ -363,9 +370,9 @@ class UCR_UEA_datasets:
         dataset_name : str
             the name of the dataset
         ext : str or None
-            the file extension without a dot, e.g `"txt"` or `"arff"`;
-            if set to None (the default), `True` will be returned if either TXT
-            or ARFF files are present
+            the file extension without a dot, e.g `"txt"`, `"arff"` or `"ts"`;
+            if set to None (the default), `True` will be returned if files in
+            any supported format are present
 
         Returns
         -------

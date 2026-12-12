@@ -57,6 +57,9 @@ If you aim at experimenting with standard time series datasets, you should have 
     >>> print(y_train.shape)
     (1000,)
 
+``UCR_UEA_datasets.load_dataset`` reads the TXT, ARFF and sktime/aeon TS file formats of the UCR/UEA archive.
+It returns four ``None`` values and issues a ``RuntimeWarning`` if a dataset cannot be loaded.
+
 Note that when working with time series datasets, it can be useful to rescale time series using tools from the
 :mod:`tslearn.preprocessing`.
 
