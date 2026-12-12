@@ -23,7 +23,7 @@ from tslearn.clustering.utils import (
     silhouette_score,
     silhouette_samples
 )
-from tslearn.generators import random_walks
+from tslearn.generators import random_walk_blobs, random_walks
 from tslearn.metrics import cdist_dtw, cdist_soft_dtw, dtw
 from tslearn.preprocessing import TimeSeriesScalerMeanVariance
 from tslearn.utils import to_time_series_dataset, ts_size
@@ -317,6 +317,9 @@ def test_kmeans_inertia_matches_centers_at_iteration_limit(metric):
 
     np.testing.assert_allclose(model.cluster_centers_, [[[5.]]])
     distances = model.transform(X)
+    # Soft-DTW is already a squared cost (here exactly (x - 5) ** 2)
+    if metric == "softdtw":
+        distances = np.sqrt(distances)
     assert model.inertia_ == pytest.approx(np.mean(distances[:, 0] ** 2))
 
 
@@ -334,6 +337,26 @@ def test_kmeans_selects_restart_using_final_centers():
 
     assert selected_score == pytest.approx(min(candidate_scores))
     assert selected.inertia_ == pytest.approx(selected_score)
+
+
+def test_kmeans_softdtw_selects_restart_with_lowest_cost():
+    # Soft-DTW values are negative here: squaring them would rank the
+    # restarts in the wrong order
+    X, _ = random_walk_blobs(n_ts_per_blob=5, sz=12, d=1, n_blobs=3,
+                             noise_level=1., random_state=1)
+    params = dict(n_clusters=3, metric="softdtw", max_iter=5,
+                  max_iter_barycenter=5, init="random")
+    rng = np.random.RandomState(0)
+    candidates = [TimeSeriesKMeans(random_state=rng, **params).fit(X)
+                  for _ in range(4)]
+    candidate_costs = [np.mean(model.transform(X).min(axis=1))
+                       for model in candidates]
+
+    selected = TimeSeriesKMeans(n_init=4, random_state=0, **params).fit(X)
+    selected_cost = np.mean(selected.transform(X).min(axis=1))
+
+    assert selected_cost == pytest.approx(min(candidate_costs))
+    assert selected.inertia_ == pytest.approx(selected_cost)
 
 
 def test_kmeans_softdtw_gamma_zero_is_squared_dtw():
