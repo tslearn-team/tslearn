@@ -14,6 +14,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [v0.11.0]
 
+### Added
+
+* Allow per-series lengths in `SoftDTWLossPyTorch` for right-padded batches.
+
 ### Fixed
 
 * `TimeSeriesDBSCAN.components_` now preserves its three-dimensional shape when
