@@ -10,7 +10,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Fixed
+
+* `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
+  DBA always ran its default of 30 iterations, so the documented default of 100 and any
+  value set by the user were ignored.
 
 ## [v0.11.0]
 
