@@ -10,7 +10,13 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Fixed
+
+* `LearningShapelets` now computes the squared distance between a time series patch and
+  a shapelet with more than one feature. The shapelet weights were flattened in a different
+  order than the patches, so on multivariate time series `transform`, `locate`, `predict`
+  and the training loss used a value that is not the distance to `shapelets_`.
+  Univariate models are unchanged. Multivariate models fitted before this fix should be refitted.
 
 ## [v0.11.0]
 

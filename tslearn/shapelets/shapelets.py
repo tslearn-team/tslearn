@@ -216,10 +216,14 @@ class LocalSquaredDistanceLayer(Layer):
              ops.shape(x)[1],
              shapelet_size * nb_features)
         )
-        y_ = ops.reshape(
-            ops.transpose(self.kernel,
-                          (1, 0, 2)),
-                         (shapelet_size * nb_features, self.nb_shapelets))
+        # Flatten each shapelet in the same (time, feature) order as the
+        # patches in x_, so that xy holds the dot products <patch, shapelet>
+        y_ = ops.transpose(
+            ops.reshape(
+                self.kernel,
+                (self.nb_shapelets, shapelet_size * nb_features)
+            )
+        )
         xy = ops.dot(x_, y_)
         return (x_sq + y_sq - 2 * xy) / shapelet_size
 
