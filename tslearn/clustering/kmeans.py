@@ -22,6 +22,7 @@ from tslearn.metrics import (
     _cdist_dtw,
     _cdist_gak,
     _cdist_soft_dtw,
+    _cdist_soft_dtw_normalized,
     _sigma_gak as sigma_gak
 )
 from tslearn.utils import (
@@ -681,13 +682,17 @@ class TimeSeriesKMeans(
                 elif self.metric == "softdtw":
 
                     def metric_fun(x, y):
-                        return _cdist_soft_dtw(
+                        # Soft-DTW is a squared cost that can be negative:
+                        # seed with the root of the (non-negative) Soft-DTW
+                        # divergence, which is 0 for identical time series
+                        divergence = _cdist_soft_dtw_normalized(
                             x,
                             y,
                             n_jobs=self.n_jobs,
                             verbose=self.verbose,
                             **metric_params
                         )
+                        return numpy.sqrt(numpy.maximum(divergence, 0.))
 
                 else:
                     raise ValueError(

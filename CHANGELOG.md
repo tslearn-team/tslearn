@@ -10,7 +10,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Fixed
+
+* `TimeSeriesKMeans` with `metric="softdtw"` and `init="k-means++"` now draws its initial centers from the
+  Soft-DTW divergence. Soft-DTW values, which can be negative, were squared and used as sampling weights,
+  so the seeds were drawn close to the existing ones instead of far from them.
 
 ## [v0.11.0]
 

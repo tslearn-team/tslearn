@@ -23,7 +23,7 @@ from tslearn.clustering.utils import (
     silhouette_score,
     silhouette_samples
 )
-from tslearn.generators import random_walks
+from tslearn.generators import random_walk_blobs, random_walks
 from tslearn.metrics import cdist_dtw, cdist_soft_dtw, dtw
 from tslearn.preprocessing import TimeSeriesScalerMeanVariance
 from tslearn.utils import to_time_series_dataset, ts_size
@@ -334,6 +334,21 @@ def test_kmeans_selects_restart_using_final_centers():
 
     assert selected_score == pytest.approx(min(candidate_scores))
     assert selected.inertia_ == pytest.approx(selected_score)
+
+
+def test_kmeans_softdtw_kmeans_plusplus_seeds_every_blob():
+    # Soft-DTW values are negative here: squaring them as k-means++ weights
+    # favors the time series that are closest to the existing seeds
+    X, y = random_walk_blobs(n_ts_per_blob=10, sz=32, d=1, n_blobs=3,
+                             random_state=0)
+    X = TimeSeriesScalerMeanVariance().fit_transform(X)
+    for seed in range(5):
+        # With max_iter=0, cluster_centers_ are the k-means++ seeds
+        km = TimeSeriesKMeans(n_clusters=3, metric="softdtw", max_iter=0,
+                              random_state=seed).fit(X)
+        seeds = [np.flatnonzero((X == c).all(axis=(1, 2)))[0]
+                 for c in km.cluster_centers_]
+        assert len(set(y[seeds])) == 3
 
 
 def test_kmeans_softdtw_gamma_zero_is_squared_dtw():
