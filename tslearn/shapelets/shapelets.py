@@ -345,8 +345,9 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
         Used only if `n_shapelets_per_size` is None.
 
     max_size: int or None (default: None)
-        Maximum size for time series to be fed to the model. If None, it is
-        set to the size (number of timestamps) of the training time series.
+        Maximum size for time series to be fed to the model. If None, each
+        call to fit sets this limit to the length of its longest training
+        time series.
 
     scale: bool (default: False)
         Whether input data should be scaled for each feature of each time
@@ -496,9 +497,9 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                           FutureWarning)
 
         X, y = check_X_y(X, y, allow_nd=True, force_all_finite=False)
-        X = self._preprocess_series(X)
+        X = self._preprocess_series(X, fitting=True)
         X = check_dims(X)
-        self._check_series_length(X)
+        self._check_series_length(X, fitting=True)
 
         y_ = self._preprocess_labels(y)
         n_labels = len(self.classes_)
@@ -667,7 +668,12 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
         )
         return locations.astype(int)
 
-    def _check_series_length(self, X):
+    def _get_max_size(self, X, fitting):
+        if self.max_size is not None:
+            return self.max_size
+        return X.shape[1] if fitting else self._X_fit_dims[1]
+
+    def _check_series_length(self, X, *, fitting=False):
         """Ensures that time series in X matches the following requirements:
 
         - their length is greater than the size of the longest shapelet
@@ -686,10 +692,7 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                                  "length {} and longest shapelet is of length "
                                  "{}".format(self._min_sz_fit, max_sz_shp))
 
-        max_size = self.max_size
-        if max_size is None:
-            max_size = self._X_fit_dims[1] if hasattr(self, '_X_fit_dims') else X.shape[1]
-
+        max_size = self._get_max_size(X, fitting)
         if X.shape[1] > max_size:
             raise ValueError("Sizes in X do not match maximum allowed "
                              "size as set by max_size or "
@@ -698,17 +701,14 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                              "length {} and maximum allowed size is "
                              "{}".format(X.shape[1], max_size))
 
-    def _preprocess_series(self, X):
+    def _preprocess_series(self, X, *, fitting=False):
         """Scale if needed, pad with nans if needed."""
         if self.scale:
             X = TimeSeriesScalerMinMax().fit_transform(X)
         else:
             X = to_time_series_dataset(X)
 
-        max_size = self.max_size
-        if max_size is None:
-            max_size = self._X_fit_dims[1] if hasattr(self, '_X_fit_dims') else X.shape[1]
-
+        max_size = self._get_max_size(X, fitting)
         if max_size > X.shape[1]:
             X_ = numpy.zeros((X.shape[0], max_size, X.shape[2]))
             X_[:, :X.shape[1]] = X
