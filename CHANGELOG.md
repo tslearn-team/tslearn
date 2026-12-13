@@ -10,7 +10,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
-* Nothing new yet
+### Fixed
+
+* `from_tsfresh_dataset` now returns series in order of first appearance of
+  their IDs instead of relying on the iteration order of a set.
 
 ## [v0.11.0]
 

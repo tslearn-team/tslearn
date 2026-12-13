@@ -588,7 +588,9 @@ def from_tsfresh_dataset(X):
     -------
     array, shape=(n_ts, sz, d)
         tslearn-formatted dataset.
-        Column order is kept the same as in the original data frame.
+        Series follow the order in which their IDs first appear in the
+        data frame. Row order within each series and column order are
+        preserved.
 
     Examples
     --------
@@ -632,7 +634,7 @@ def from_tsfresh_dataset(X):
                        for col_name in X.columns
                        if col_name not in ["id", "time"]]
     d = len(data_dimensions)
-    all_ids = set(X["id"])
+    all_ids = X["id"].unique()
     n = len(all_ids)
 
     max_sz = -1
