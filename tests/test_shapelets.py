@@ -138,8 +138,10 @@ def test_refit_series_length(first_length, second_length):
     clf.fit(X[:, :first_length], y)
     clf.fit(X[:, :second_length], y)
     assert clf.predict(X[:, :second_length]).shape == (2,)
-    with pytest.raises(ValueError, match="maximum allowed size"):
-        clf.predict(np.zeros((2, second_length + 1, 1)))
+    too_long = np.zeros((2, second_length + 1, 1))
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="maximum allowed size"):
+            method(too_long)
 
 
 def test_series_lengths():
