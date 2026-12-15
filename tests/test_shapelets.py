@@ -193,3 +193,40 @@ def test_locate():
         clf.locate(to_time_series_dataset([15, 14, 13])),
         np.array([[1]])
     )
+
+
+def test_multivariate_shapelet_distances():
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+
+    n, sz, d, shp_sz = 4, 8, 2, 3
+    rng = np.random.RandomState(0)
+    time_series = rng.randn(n, sz, d)
+    y = [0, 1, 0, 1]
+    clf = shapelets.LearningShapelets(n_shapelets_per_size={shp_sz: 2},
+                                      max_iter=1,
+                                      verbose=0,
+                                      random_state=0)
+    clf.fit(time_series, y)
+
+    shp = np.array([[[1., -1.], [2., -2.], [3., -3.]],
+                    [[0., 5.], [0., 5.], [0., 5.]]])
+    clf.set_weights([shp], layer_name="shapelets_0")
+    # The first shapelet is found at position 2 in the first time series
+    time_series[0, 2:2 + shp_sz] = shp[0]
+
+    # Mean squared distances, shape (n, n_positions, n_shapelets)
+    patches = np.stack(
+        [time_series[:, t:t + shp_sz] for t in range(sz - shp_sz + 1)],
+        axis=1
+    )
+    distances = np.mean(
+        np.sum((patches[:, :, None] - shp[None, None]) ** 2, axis=-1),
+        axis=-1
+    )
+
+    np.testing.assert_allclose(clf.transform(time_series),
+                               distances.min(axis=1),
+                               atol=1e-4)
+    np.testing.assert_array_equal(clf.locate(time_series),
+                                  distances.argmin(axis=1))
+    assert clf.locate(time_series)[0, 0] == 2
