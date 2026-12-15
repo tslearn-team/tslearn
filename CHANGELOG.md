@@ -8,8 +8,22 @@ and this project adheres to
 
 Changelogs for this project are recorded in this file since v0.2.0.
 
+## [Towards v0.12.0]
 
-## [Towards v0.11.0]
+### Fixed
+
+* `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
+  DBA always ran its default of 30 iterations, so the documented default of 100 and any
+  value set by the user were ignored. ([#876](https://github.com/tslearn-team/tslearn/issues/876))
+* `LearningShapelets` now computes the squared distance between a time series patch and
+  a shapelet with more than one feature. The shapelet weights were flattened in a different
+  order than the patches, so on multivariate time series `transform`, `locate`, `predict`
+  and the training loss used a value that is not the distance to `shapelets_`. ([#874](https://github.com/tslearn-team/tslearn/issues/874))
+  Univariate models are unchanged. Multivariate models fitted before this fix should be refitted.
+* `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
+  on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+
+## [v0.11.0]
 
 ### Fixed
 
@@ -76,6 +90,7 @@ Changelogs for this project are recorded in this file since v0.2.0.
 ### Removed
 
 * Support for sklearn version 1.5 is dropped
+* Support for sklearn version 1.6 is dropped
 * Support for Python versions 3.10 is dropped
 
 ## [v0.10.0]

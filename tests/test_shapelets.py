@@ -75,10 +75,12 @@ def test_shapelet_lengths():
     # Test variable-length
     y = [0, 1]
     time_series = to_time_series_dataset([[1, 2, 3, 4, 5], [3, 2, 1]])
-    clf = shapelets.LearningShapelets(n_shapelets_per_size={3: 1},
-                            max_iter=1,
-                            verbose=0,
-                            random_state=0)
+    clf = shapelets.LearningShapelets(
+        n_shapelets_per_size={3: 1},
+        max_iter=1,
+        verbose=0,
+        random_state=0
+    )
     clf.fit(time_series, y)
 
     weights_shapelet = [np.array([[[1], [2], [3]]])]
@@ -86,44 +88,54 @@ def test_shapelet_lengths():
     tr = clf.transform(time_series)
     np.testing.assert_allclose(tr, np.array([[0.], [8. / 3]]))
 
-    with pytest.raises(ValueError, match="Sizes in X do not match maximum allowed size"):
-        clf.predict(to_time_series_dataset([0] * (time_series.shape[1] + 1)))
+    # too long
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="Sizes in X do not match maximum allowed size"):
+            method(to_time_series_dataset([1] * (time_series.shape[1] + 1)))
 
-    with pytest.raises(ValueError, match="Sizes in X do not match maximum allowed size"):
-        clf.transform(to_time_series_dataset([0] * (time_series.shape[1] + 1)))
+    # too short
+    smallest_shapelet = min(clf.n_shapelets_per_size.keys())
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="Sizes in X do not match maximum shapelet size"):
+            method(to_time_series_dataset([1] * (smallest_shapelet -1)))
 
     # Test max_size to predict longer series than those passed at fit time
-    y = [0, 1]
-    time_series = to_time_series_dataset([[1, 2, 3, 4, 5], [3, 2, 1]])
-    clf = shapelets.LearningShapelets(n_shapelets_per_size={3: 1},
-                            max_iter=1,
-                            verbose=0,
-                            max_size=6,
-                            random_state=0)
+    clf = shapelets.LearningShapelets(
+        n_shapelets_per_size={3: 1},
+        max_iter=1,
+        verbose=0,
+        max_size=6,
+        random_state=0
+    )
     clf.fit(time_series[:, :-1], y)  # Fit with size 4
     weights_shapelet = [np.array([[[1], [2], [3]]])]
     clf.set_weights(weights_shapelet, layer_name="shapelets_0")
-    tr = clf.transform(time_series)
+    tr = clf.transform(time_series) # Transform with size 5
     np.testing.assert_allclose(tr, np.array([[0.], [8. / 3]]))
 
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="Sizes in X do not match maximum allowed size"):
+            method(to_time_series_dataset([1] * (clf.max_size + 1)))
+
+    smallest_shapelet = min(clf.n_shapelets_per_size.keys())
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="Sizes in X do not match maximum shapelet size"):
+            method(to_time_series_dataset([1] * (smallest_shapelet -1)))
+
+    # Fit error: too long
     with pytest.raises(ValueError, match="Sizes in X do not match maximum allowed size"):
         clf.fit(to_time_series_dataset([1] * (clf.max_size + 1)), [0])
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="not fitted yet"):
+            method(to_time_series_dataset([1] * (clf.max_size + 1)))
 
-    with pytest.raises(ValueError):
-        clf.transform(to_time_series_dataset([1] * (clf.max_size + 1)))
-
-    with pytest.raises(ValueError):
-        clf.predict(to_time_series_dataset([1] * (clf.max_size + 1)))
-
+    # Fit error: too short
     smallest_shapelet = min(clf.n_shapelets_per_size.keys())
     with pytest.raises(ValueError, match="Sizes in X do not match maximum shapelet size"):
         clf.fit(to_time_series_dataset([1] * (smallest_shapelet -1)), [0])
-
-    with pytest.raises(ValueError, match="Sizes in X do not match maximum shapelet size"):
-        clf.predict(to_time_series_dataset([1] * (smallest_shapelet -1)))
-
-    with pytest.raises(ValueError, match="Sizes in X do not match maximum shapelet size"):
-        clf.transform(to_time_series_dataset([1] * (smallest_shapelet -1)))
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="not fitted yet"):
+            method(to_time_series_dataset([1] * (clf.max_size + 1)))
 
 
 def test_series_lengths():
@@ -193,3 +205,67 @@ def test_locate():
         clf.locate(to_time_series_dataset([15, 14, 13])),
         np.array([[1]])
     )
+
+
+def test_multivariate_shapelet_distances():
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+
+    n, sz, d, shp_sz = 4, 8, 2, 3
+    rng = np.random.RandomState(0)
+    time_series = rng.randn(n, sz, d)
+    y = [0, 1, 0, 1]
+    clf = shapelets.LearningShapelets(n_shapelets_per_size={shp_sz: 2},
+                                      max_iter=1,
+                                      verbose=0,
+                                      random_state=0)
+    clf.fit(time_series, y)
+
+    shp = np.array([[[1., -1.], [2., -2.], [3., -3.]],
+                    [[0., 5.], [0., 5.], [0., 5.]]])
+    clf.set_weights([shp], layer_name="shapelets_0")
+    # The first shapelet is found at position 2 in the first time series
+    time_series[0, 2:2 + shp_sz] = shp[0]
+
+    # Mean squared distances, shape (n, n_positions, n_shapelets)
+    patches = np.stack(
+        [time_series[:, t:t + shp_sz] for t in range(sz - shp_sz + 1)],
+        axis=1
+    )
+    distances = np.mean(
+        np.sum((patches[:, :, None] - shp[None, None]) ** 2, axis=-1),
+        axis=-1
+    )
+
+    np.testing.assert_allclose(clf.transform(time_series),
+                               distances.min(axis=1),
+                               atol=1e-4)
+    np.testing.assert_array_equal(clf.locate(time_series),
+                                  distances.argmin(axis=1))
+    assert clf.locate(time_series)[0, 0] == 2
+
+
+@pytest.mark.parametrize("first_length, second_length", [(20, 40), (40, 20)])
+def test_refit_series_length(first_length, second_length):
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+    clf = shapelets.LearningShapelets(
+        n_shapelets_per_size={3: 1}, max_iter=1, scale=True, random_state=0
+    )
+    X = np.random.RandomState(0).randn(2, max(first_length, second_length), 1)
+    y = [0, 1]
+
+    clf.fit(X[:, :first_length], y)
+    assert clf._X_fit_dims[1] == first_length
+    assert clf.model_.inputs[0].shape == (None, first_length, 1)
+    too_long = np.zeros((2, first_length + 1, 1))
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="maximum allowed size"):
+            method(too_long)
+
+    clf.fit(X[:, :second_length], y)
+    assert clf._X_fit_dims[1] == second_length
+    assert clf.model_.inputs[0].shape == (None, second_length, 1)
+    too_long = np.zeros((2, second_length + 1, 1))
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="maximum allowed size"):
+            method(too_long)
+
