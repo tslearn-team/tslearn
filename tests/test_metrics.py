@@ -1308,3 +1308,16 @@ def test_cdist_feature_size_mismatch(func):
 
     with pytest.raises(ValueError, match="same feature size"):
         func(dataset1, dataset2)
+
+
+def test_single_sample_cross_correlation():
+    # Zero lag is the only possible alignment, even for opposite signs.
+    ref = np.array([[1.0]])
+    dataset = np.array([[[-1.0]]])
+    norms = np.ones(1)
+    scores = tslearn.metrics.cdist_normalized_cc(
+        ref[None], dataset, norms, norms, self_similarity=False
+    )
+    np.testing.assert_allclose(scores, [[-1.0]])
+    shifted = tslearn.metrics.y_shifted_sbd_vec(ref, dataset, 1.0, norms)
+    np.testing.assert_array_equal(shifted, dataset)
