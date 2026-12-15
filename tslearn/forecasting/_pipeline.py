@@ -73,15 +73,15 @@ class ScaledForecastingPipeline(TimeSeriesMixin, BaseEstimator):
             if self.scaler is None
             else clone(self.scaler)
         )
+        per_series = bool(getattr(scaler, "per_timeseries", False))
+        if per_series:
+            scaler.set_params(per_timeseries=False)
         if not hasattr(scaler, "inverse_transform"):
             raise ValueError(
                 f"{scaler.__class__.__name__} does not implement "
                 "`inverse_transform`, so it cannot be used to un-scale "
                 "forecasts."
             )
-        per_series = bool(getattr(scaler, "per_timeseries", False))
-        if per_series:
-            scaler.set_params(per_timeseries=False)
         return scaler, per_series
 
     def _fit_scalers(self, X):
