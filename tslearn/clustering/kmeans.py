@@ -779,6 +779,7 @@ class TimeSeriesKMeans(
                     X=X[self.labels_ == k],
                     barycenter_size=None,
                     init_barycenter=self.cluster_centers_[k],
+                    max_iter=self.max_iter_barycenter,
                     metric_params=metric_params,
                     verbose=False,
                     n_jobs=self.n_jobs

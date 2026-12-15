@@ -179,6 +179,9 @@ PER_ESTIMATOR_XFAIL_CHECKS = {
     'KernelKMeans': {
         "check_sample_weight_equivalence_on_dense_data": "Currently not supported due to clusters initialization",
     },
+    'LearningShapelets': {
+        "check_estimator_internal_state_unchanged_by_inference": "Keras models pickle the current date."
+    },
     'TimeSeriesSVC': {
         "check_sample_weight_equivalence_on_dense_data": "zero sample_weight is not equivalent to removing samples",
     },
