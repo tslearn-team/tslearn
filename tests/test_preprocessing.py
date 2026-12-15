@@ -60,7 +60,7 @@ def test_scaler_inverse_transform(scaler, per_timeseries, per_feature):
     estimator = scaler(per_timeseries=per_timeseries, per_feature=per_feature)
     transformed = estimator.fit_transform(X)
     if per_timeseries:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(AttributeError):
             estimator.inverse_transform(X)
     else:
         np.testing.assert_array_almost_equal(

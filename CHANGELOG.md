@@ -15,6 +15,14 @@ Changelogs for this project are recorded in this file since v0.2.0.
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW is already a squared cost and can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one.
+* `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
+  DBA always ran its default of 30 iterations, so the documented default of 100 and any
+  value set by the user were ignored.
+* `LearningShapelets` now computes the squared distance between a time series patch and
+  a shapelet with more than one feature. The shapelet weights were flattened in a different
+  order than the patches, so on multivariate time series `transform`, `locate`, `predict`
+  and the training loss used a value that is not the distance to `shapelets_`.
+  Univariate models are unchanged. Multivariate models fitted before this fix should be refitted.
 
 ## [v0.11.0]
 

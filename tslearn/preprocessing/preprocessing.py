@@ -5,6 +5,7 @@ import numpy
 
 from sklearn.base import TransformerMixin, BaseEstimator
 from sklearn.utils.validation import check_is_fitted
+from sklearn.utils.metaestimators import available_if
 
 from tslearn.bases import TimeSeriesMixin, BaseModelPackage
 from tslearn.utils import (
@@ -302,10 +303,11 @@ class TimeSeriesScalerMinMax(TimeSeriesMixin, TransformerMixin, BaseEstimator, B
         X_ = nomin / range_t + self.value_range[0]
         return X_
 
+    @available_if(lambda self: not self.per_timeseries)
     def inverse_transform(self, X):
         """
         Undo the scaling of X based on fitted data.
-        Only available when per_timeseries is False, raises RuntimeError otherwise.
+        Only available when per_timeseries is False.
 
         Parameters
         ----------
@@ -318,8 +320,6 @@ class TimeSeriesScalerMinMax(TimeSeriesMixin, TransformerMixin, BaseEstimator, B
             Transformed dataset.
         """
         check_is_fitted(self)
-        if self.per_timeseries:
-            raise RuntimeError("Cannot inverse per timeseries scaling.")
 
         X_ = check_array(X, allow_nd=True, force_all_finite=False)
         X_ = to_time_series_dataset(X_)
@@ -497,10 +497,11 @@ class TimeSeriesScalerMeanVariance(TimeSeriesMixin, TransformerMixin, BaseEstima
         X_ = (X_ - mean_) * self.std / std_ + self.mu
         return X_
 
+    @available_if(lambda self: not self.per_timeseries)
     def inverse_transform(self, X):
         """
         Undo the scaling of X based on fitted data.
-        Only available when per_timeseries is False, raises RuntimeError otherwise.
+        Only available when per_timeseries is False.
 
         Parameters
         ----------
@@ -514,8 +515,6 @@ class TimeSeriesScalerMeanVariance(TimeSeriesMixin, TransformerMixin, BaseEstima
         """
 
         check_is_fitted(self)
-        if self.per_timeseries:
-            raise RuntimeError("Cannot inverse per timeseries scaling.")
 
         X_ = check_array(X, allow_nd=True, force_all_finite=False)
         X_ = to_time_series_dataset(X_)

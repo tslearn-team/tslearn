@@ -10,6 +10,7 @@ from scipy.spatial.distance import cdist
 from sklearn.exceptions import ConvergenceWarning, NotFittedError
 from sklearn.utils.validation import check_is_fitted
 
+from tslearn.barycenters import dtw_barycenter_averaging_petitjean
 from tslearn.clustering import (
     EmptyClusterError,
     TimeSeriesKMeans,
@@ -357,6 +358,19 @@ def test_kmeans_softdtw_selects_restart_with_lowest_cost():
 
     assert selected_cost == pytest.approx(min(candidate_costs))
     assert selected.inertia_ == pytest.approx(selected_cost)
+
+
+def test_kmeans_dtw_uses_max_iter_barycenter():
+    # One k-means iteration from fixed centers updates each center with DBA
+    X = random_walks(n_ts=20, sz=16, d=1, random_state=0)
+    init = X[:2].copy()
+    labels = cdist_dtw(X, init).argmin(axis=1)
+    model = TimeSeriesKMeans(n_clusters=2, metric="dtw", max_iter=1,
+                             max_iter_barycenter=1, init=init).fit(X)
+    for k in range(2):
+        expected = dtw_barycenter_averaging_petitjean(
+            X[labels == k], init_barycenter=init[k], max_iter=1)
+        np.testing.assert_allclose(model.cluster_centers_[k], expected)
 
 
 def test_kmeans_softdtw_gamma_zero_is_squared_dtw():
