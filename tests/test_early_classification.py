@@ -131,6 +131,28 @@ def test_early_probabilities_with_held_out_classes():
     assert np.isnan(delays[1])
 
 
+def test_early_probabilities_preserve_neighbor_weights():
+    X = np.arange(24, dtype=float).reshape(8, 3, 1)
+    y = np.arange(10, 90, 10)
+    model = NonMyopicEarlyClassifier(
+        n_clusters=1,
+        min_t=2,
+        random_state=0,
+        base_classifier=KNeighborsTimeSeriesClassifier(
+            n_neighbors=3, metric="euclidean", weights="distance"
+        ),
+    ).fit(X, y)
+
+    # Offset the queries to avoid exact matches with any training series.
+    prefix = X[:, :2] + 0.5
+    clf = model.classifiers_[2]
+    labels = np.unique(y)
+    expected = np.zeros((len(prefix), len(labels)))
+    expected[:, np.isin(labels, clf.classes_)] = clf.predict_proba(prefix)
+    probas, _ = model.early_predict_proba(prefix)
+    np.testing.assert_allclose(probas, expected)
+
+
 class _AlwaysOneClassifier(ClassifierMixin, BaseEstimator):
     def fit(self, X, y):
         self.classes_ = np.array([0, 1])

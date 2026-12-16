@@ -624,6 +624,9 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
         array-like, shape (n_series, n_classes)
             Probabilities for each class in the model,
             where classes are ordered as they are in ``self.classes_``.
+            A series with fewer than ``min_t`` timestamps gets a row of NaNs.
+            Otherwise, classes absent from the training fold get probability
+            zero and the other probabilities retain their original values.
         array-like of shape (n_series,)
             Estimated delays before prediction timestamps.
         """
