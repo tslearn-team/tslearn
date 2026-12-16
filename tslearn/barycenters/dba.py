@@ -2,12 +2,10 @@
 import warnings
 from itertools import chain
 
-from joblib import Parallel, delayed
-
 import numpy
-
+from joblib import Parallel, delayed
+from numba import njit
 from scipy.interpolate import interp1d
-
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.utils import check_random_state
 
@@ -15,9 +13,8 @@ from tslearn.backend import instantiate_backend
 from tslearn.barycenters.utils import _set_weights
 from tslearn.metrics import GLOBAL_CONSTRAINT_CODE
 from tslearn.metrics._dtw import _njit_dtw_path
-from tslearn.utils import to_time_series_dataset, to_time_series
+from tslearn.utils import to_time_series, to_time_series_dataset
 from tslearn.utils.utils import _to_time_series
-
 
 __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
 
@@ -318,9 +315,6 @@ def _subgradient_valence_warping(list_p_k, barycenter_size, weights):
     Valence matrices are denoted :math:`V^{(k)}` and Warping matrices are
     :math:`W^{(k)}` in [1]_.
 
-    Returns :math:`V^{(k)}` diagonals and sparse ``(rows, cols, wk)``
-    triplets for :math:`W^{(k)}`.
-
     Parameters
     ----------
     list_p_k : list of index pairs
@@ -368,9 +362,6 @@ def _mm_valence_warping(list_p_k, barycenter_size, weights):
     Valence matrices are denoted :math:`V^{(k)}` and Warping matrices are
     :math:`W^{(k)}` in [1]_.
 
-    Returns the sum of :math:`V^{(k)}` diagonals and sparse ``(rows, cols, wk)``
-    triplets for :math:`W^{(k)}`.
-
     Parameters
     ----------
     list_p_k : list of index pairs
@@ -407,6 +398,16 @@ def _mm_valence_warping(list_p_k, barycenter_size, weights):
     return diag_sum_v_k, list_w_k
 
 
+@njit(nogil=True)
+def _weighted_path_sum(x, rows, cols, weight, barycenter_size):
+    """Multiply the sparse warping matrix by all channels of one series."""
+    result = numpy.zeros((barycenter_size, x.shape[1]))
+    for i, j in zip(rows, cols):
+        for c in range(x.shape[1]):
+            result[i, c] += weight * x[j, c]
+    return result
+
+
 def _mm_update_barycenter(X, diag_sum_v_k, list_w_k):
     """Update barycenters using the formula from Algorithm 2 in [1]_.
 
@@ -437,12 +438,8 @@ def _mm_update_barycenter(X, diag_sum_v_k, list_w_k):
     barycenter_size = diag_sum_v_k.shape[0]
     sum_w_x = numpy.zeros((barycenter_size, d))
     for (rows, cols, wk), x_k in zip(list_w_k, X):
-        for c in range(d):
-            sum_w_x[:, c] += numpy.bincount(
-                rows, weights=wk * x_k[cols, c], minlength=barycenter_size
-            )
-    barycenter = sum_w_x / diag_sum_v_k[:, None]
-    return barycenter
+        sum_w_x += _weighted_path_sum(x_k, rows, cols, wk, barycenter_size)
+    return sum_w_x / diag_sum_v_k[:, None]
 
 
 def _subgradient_update_barycenter(X, list_diag_v_k, list_w_k, weights_sum,
@@ -486,10 +483,7 @@ def _subgradient_update_barycenter(X, list_diag_v_k, list_w_k, weights_sum,
     delta_bar = numpy.zeros((barycenter_size, d))
     for v_k, (rows, cols, wk), x_k in zip(list_diag_v_k, list_w_k, X):
         delta_bar += v_k[:, None] * barycenter
-        for c in range(d):
-            delta_bar[:, c] -= numpy.bincount(
-                rows, weights=wk * x_k[cols, c], minlength=barycenter_size
-            )
+        delta_bar -= _weighted_path_sum(x_k, rows, cols, wk, barycenter_size)
     barycenter -= (2. * eta / weights_sum) * delta_bar
     return barycenter
 
