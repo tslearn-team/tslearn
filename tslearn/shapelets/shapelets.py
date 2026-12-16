@@ -29,6 +29,7 @@ from keras.saving import (
 import numpy
 
 from sklearn.base import ClassifierMixin, TransformerMixin, BaseEstimator
+from sklearn.utils.class_weight import compute_class_weight
 from sklearn.utils.validation import check_is_fitted
 from sklearn.utils.multiclass import unique_labels
 
@@ -483,7 +484,7 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
             shapelets[i, :sz, :] = non_formatted_shapelets[i]
         return shapelets
 
-    def fit(self, X, y):
+    def fit(self, X, y, *, class_weight=None):
         """Learn time-series shapelets.
 
         Parameters
@@ -492,6 +493,11 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
             Time series dataset.
         y : array-like of shape=(n_ts, )
             Time series labels.
+        class_weight : dict, "balanced" or None (default: None)
+            Weights for the training loss, keyed by the original class labels.
+            Unspecified labels have weight 1. Use "balanced" to compute
+            weights inversely proportional to class frequencies in ``y``.
+            If None, all classes have equal weight.
         """
         if not self.scale:
             warnings.warn("The default value for 'scale' is set to False "
@@ -509,6 +515,12 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
 
         y_ = self._preprocess_labels(y)
         n_labels = len(self.classes_)
+        keras_class_weight = None
+        if class_weight is not None:
+            weights = compute_class_weight(
+                class_weight, classes=self.classes_, y=y
+            )
+            keras_class_weight = dict(enumerate(weights))
 
         if self.random_state is not None:
             set_random_seed(seed=self.random_state)
@@ -536,6 +548,7 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
             X,
             y_,
             batch_size=self.batch_size,
+            class_weight=keras_class_weight,
             epochs=self.max_iter,
             verbose=self.verbose
         )
