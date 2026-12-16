@@ -47,6 +47,10 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
     Attributes
     ----------
 
+    classes_ : ndarray of shape (n_classes,)
+        Class labels in the order of the probability columns. A class seen
+        only in the internal validation split receives zero probability.
+
     classifiers_ : list
         A list containing all the classifiers trained for the model, that is,
         (maximum_time_stamp - min_t) elements.
@@ -120,10 +124,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
 
     @property
     def classes_(self):
-        if hasattr(self, 'classifiers_'):
-            return self.classifiers_[self.min_t].classes_
-        else:
-            return None
+        return getattr(self, "_classes", None)
 
     def fit(self, X, y):
         """
@@ -149,7 +150,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
         X = check_dims(X)
         X = to_time_series_dataset(X)
         y_arr = np.array(y)
-        label_set = np.unique(y_arr)
+        self._classes, y_ = np.unique(y_arr, return_inverse=True)
 
         self.cluster_ = TimeSeriesKMeans(n_clusters=self.n_clusters,
                                          random_state=self.random_state)
@@ -158,7 +159,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
         else:
             clf = KNeighborsTimeSeriesClassifier(n_neighbors=1,
                                                  metric="euclidean")
-        self.__n_classes_ = len(label_set)
+        self.__n_classes_ = len(self.classes_)
         self._X_fit_dims = X.shape
         sz = X.shape[1]
         self.classifiers_ = {t: clone(clf)
@@ -173,10 +174,6 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
             stratify=c_k,
             random_state=self.random_state
         )
-
-        label_to_ind = {lab: ind for ind, lab in enumerate(label_set)}
-        y_ = np.array([label_to_ind.get(lab, self.__n_classes_ + 1)
-                       for lab in y_arr])
 
         vector_of_ones = np.ones((X.shape[0], ))
         self.pyck_ = coo_matrix(
@@ -195,7 +192,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
                         X2_current_cluster[:, :t]
                     )
                     conf_matrix = confusion_matrix(y2_current_cluster, y2_hat,
-                                                   labels=label_set)
+                                                   labels=self.classes_)
                     # normalize parameter seems to be quite recent in sklearn,
                     # so let's do it ourselves
                     normalizer = conf_matrix.sum(axis=1, keepdims=True)
@@ -379,6 +376,15 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
         pred = self.classifiers_[t].predict([Xi[:t]])[0]
         return pred, t
 
+    def _predict_prefix_proba(self, Xi):
+        # The cluster-stratified split can omit classes from the training
+        # fold. Align each classifier's probabilities with the full label set.
+        clf = self.classifiers_[len(Xi)]
+        proba = clf.predict_proba([Xi])[0]
+        aligned = np.zeros(self.__n_classes_, dtype=proba.dtype)
+        aligned[np.searchsorted(self.classes_, clf.classes_)] = proba
+        return aligned
+
     def _predict_single_series_proba(self, Xi):
         """
         This function computes the class probabilities for a single time series
@@ -396,7 +402,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
         int : the time of the prediction
         """
         t = self._get_prediction_time(Xi)
-        pred = self.classifiers_[t].predict_proba([Xi[:t]])[0]
+        pred = self._predict_prefix_proba(Xi[:t])
         return pred, t
 
     def predict_class_and_earliness(self, X):
@@ -764,7 +770,7 @@ class NonMyopicEarlyClassifier(TimeSeriesMixin, ClassifierMixin, BaseEstimator):
                 continue
 
             if predict_proba:
-                pred.append(self.classifiers_[sz].predict_proba([ts])[0])
+                pred.append(self._predict_prefix_proba(ts))
             else:
                 pred.append(self.classifiers_[sz].predict([ts])[0])
             time_prediction.append(np.argmin(self._expected_costs(ts)))

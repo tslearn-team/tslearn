@@ -101,6 +101,36 @@ def test_NonMyopicEarlyClassifier():
         gen.send([[[1]]])
 
 
+def test_early_probabilities_with_held_out_classes():
+    # The internal split is stratified by cluster, not by label. With one
+    # label per series, some classes are necessarily absent from training.
+    X = np.arange(24, dtype=float).reshape(8, 3, 1)
+    y = np.array(list("hgfedcba"))
+    model = NonMyopicEarlyClassifier(
+        n_clusters=1, min_t=2, random_state=0
+    ).fit(X, y)
+
+    labels = np.unique(y)
+    np.testing.assert_array_equal(model.classes_, labels)
+    # The default one-neighbor classifier assigns all mass to its prediction.
+    expected = (model.predict(X)[:, None] == labels)
+    np.testing.assert_array_equal(model.predict_proba(X), expected)
+
+    prefix = X[:, :2]
+    early_labels, _ = model.early_predict(prefix)
+    probas, _ = model.early_predict_proba(prefix)
+    np.testing.assert_array_equal(probas, early_labels[:, None] == labels)
+
+    # Only one series has reached min_t. Both rows need the same class axis.
+    gen = model.get_early_predict_proba_generator(n_ts=2)
+    batch = prefix[:2].copy()
+    batch[1, 1] = np.nan
+    streamed, delays = gen.send(batch)
+    np.testing.assert_array_equal(streamed[0], probas[0])
+    assert np.isnan(streamed[1]).all()
+    assert np.isnan(delays[1])
+
+
 class _AlwaysOneClassifier(ClassifierMixin, BaseEstimator):
     def fit(self, X, y):
         self.classes_ = np.array([0, 1])
