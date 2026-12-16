@@ -1,5 +1,6 @@
 """DTW Barycenter Averaging (DBA)"""
 import warnings
+from itertools import chain
 
 from joblib import Parallel, delayed
 
@@ -312,13 +313,13 @@ def _mm_assignment(
 
 
 def _subgradient_valence_warping(list_p_k, barycenter_size, weights):
-    """Compute Valence and Warping matrices from paths.
+    """Compute Valence diagonals and sparse Warping paths.
 
     Valence matrices are denoted :math:`V^{(k)}` and Warping matrices are
     :math:`W^{(k)}` in [1]_.
 
-    This function returns a list of :math:`V^{(k)}` diagonals (as a vector)
-    and a list of :math:`W^{(k)}` matrices.
+    Returns :math:`V^{(k)}` diagonals and sparse ``(rows, cols, wk)``
+    triplets for :math:`W^{(k)}`.
 
     Parameters
     ----------
@@ -336,8 +337,8 @@ def _subgradient_valence_warping(list_p_k, barycenter_size, weights):
     list of numpy.array of shape (barycenter_size, )
         list of weighted :math:`V^{(k)}` diagonals (as a vector)
 
-    list of numpy.array of shape (barycenter_size, sz_k)
-        list of weighted :math:`W^{(k)}` matrices
+    list of tuple
+        list of weighted ``(rows, cols, wk)`` triplets
 
     References
     ----------
@@ -349,23 +350,26 @@ def _subgradient_valence_warping(list_p_k, barycenter_size, weights):
     list_v_k = []
     list_w_k = []
     for k, p_k in enumerate(list_p_k):
-        sz_k = p_k[-1][1] + 1
-        w_k = numpy.zeros((barycenter_size, sz_k))
-        for i, j in p_k:
-            w_k[i, j] = 1.
-        list_w_k.append(w_k * weights[k])
-        list_v_k.append(w_k.sum(axis=1) * weights[k])
+        flat = numpy.fromiter(
+            chain.from_iterable(p_k), dtype=numpy.intp, count=2 * len(p_k)
+        )
+        rows = flat[0::2]
+        cols = flat[1::2]
+        wk = float(weights[k])
+        counts = numpy.bincount(rows, minlength=barycenter_size)
+        list_w_k.append((rows, cols, wk))
+        list_v_k.append(counts * wk)
     return list_v_k, list_w_k
 
 
 def _mm_valence_warping(list_p_k, barycenter_size, weights):
-    """Compute Valence and Warping matrices from paths.
+    """Compute Valence diagonal sum and sparse Warping paths.
 
     Valence matrices are denoted :math:`V^{(k)}` and Warping matrices are
     :math:`W^{(k)}` in [1]_.
 
-    This function returns the sum of :math:`V^{(k)}` diagonals (as a vector)
-    and a list of :math:`W^{(k)}` matrices.
+    Returns the sum of :math:`V^{(k)}` diagonals and sparse ``(rows, cols, wk)``
+    triplets for :math:`W^{(k)}`.
 
     Parameters
     ----------
@@ -383,8 +387,8 @@ def _mm_valence_warping(list_p_k, barycenter_size, weights):
     numpy.array of shape (barycenter_size, )
         sum of weighted :math:`V^{(k)}` diagonals (as a vector)
 
-    list of numpy.array of shape (barycenter_size, sz_k)
-        list of weighted :math:`W^{(k)}` matrices
+    list of tuple
+        list of weighted ``(rows, cols, wk)`` triplets
 
     References
     ----------
@@ -397,7 +401,7 @@ def _mm_valence_warping(list_p_k, barycenter_size, weights):
         list_p_k=list_p_k,
         barycenter_size=barycenter_size,
         weights=weights)
-    diag_sum_v_k = numpy.zeros(list_v_k[0].shape)
+    diag_sum_v_k = numpy.zeros(barycenter_size, dtype=float)
     for v_k in list_v_k:
         diag_sum_v_k += v_k
     return diag_sum_v_k, list_w_k
@@ -414,8 +418,8 @@ def _mm_update_barycenter(X, diag_sum_v_k, list_w_k):
     diag_sum_v_k : numpy.array of shape (barycenter_size, )
         sum of weighted :math:`V^{(k)}` diagonals (as a vector)
 
-    list_w_k : list of numpy.array of shape (barycenter_size, sz_k)
-        list of weighted :math:`W^{(k)}` matrices
+    list_w_k : list of tuple
+        list of weighted ``(rows, cols, wk)`` triplets
 
     Returns
     -------
@@ -429,14 +433,15 @@ def _mm_update_barycenter(X, diag_sum_v_k, list_w_k):
        for Averaging in Dynamic Time Warping Spaces.
        Pattern Recognition, 74, 340-358.
     """
-    backend = instantiate_backend("numpy")
-
     d = X.shape[2]
     barycenter_size = diag_sum_v_k.shape[0]
     sum_w_x = numpy.zeros((barycenter_size, d))
-    for k, (w_k, x_k) in enumerate(zip(list_w_k, X)):
-        sum_w_x += w_k.dot(_to_time_series(x_k, True, backend))
-    barycenter = numpy.diag(1. / diag_sum_v_k).dot(sum_w_x)
+    for (rows, cols, wk), x_k in zip(list_w_k, X):
+        for c in range(d):
+            sum_w_x[:, c] += numpy.bincount(
+                rows, weights=wk * x_k[cols, c], minlength=barycenter_size
+            )
+    barycenter = sum_w_x / diag_sum_v_k[:, None]
     return barycenter
 
 
@@ -452,8 +457,8 @@ def _subgradient_update_barycenter(X, list_diag_v_k, list_w_k, weights_sum,
     list_diag_v_k : list of numpy.array of shape (barycenter_size, )
         list of weighted :math:`V^{(k)}` diagonals (as vectors)
 
-    list_w_k : list of numpy.array of shape (barycenter_size, sz_k)
-        list of weighted :math:`W^{(k)}` matrices
+    list_w_k : list of tuple
+        list of weighted ``(rows, cols, wk)`` triplets
 
     weights_sum : float
         sum of weights applied to matrices :math:`V^{(k)}` and :math:`W^{(k)}`
@@ -476,14 +481,15 @@ def _subgradient_update_barycenter(X, list_diag_v_k, list_w_k, weights_sum,
        for Averaging in Dynamic Time Warping Spaces.
        Pattern Recognition, 74, 340-358.
     """
-    backend = instantiate_backend("numpy")
-
     d = X.shape[2]
     barycenter_size = barycenter.shape[0]
     delta_bar = numpy.zeros((barycenter_size, d))
-    for k, (v_k, w_k, x_k) in enumerate(zip(list_diag_v_k, list_w_k, X)):
-        delta_bar += v_k.reshape((-1, 1)) * barycenter
-        delta_bar -= w_k.dot(_to_time_series(x_k, True, backend))
+    for v_k, (rows, cols, wk), x_k in zip(list_diag_v_k, list_w_k, X):
+        delta_bar += v_k[:, None] * barycenter
+        for c in range(d):
+            delta_bar[:, c] -= numpy.bincount(
+                rows, weights=wk * x_k[cols, c], minlength=barycenter_size
+            )
     barycenter -= (2. * eta / weights_sum) * delta_bar
     return barycenter
 
