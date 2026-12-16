@@ -70,6 +70,7 @@ intersphinx_mapping = {
 }
 
 from sphinx_gallery.scrapers import matplotlib_scraper
+from sphinx_gallery.sorting import ExplicitOrder
 
 def matplotlib_svg_scraper(*args, **kwargs):
     """ SVG scrapper """
@@ -84,9 +85,11 @@ sphinx_gallery_conf = {
                                        '_static/img/logo.png'),
     'backreferences_dir': 'gen_modules/backreferences',
     'doc_module': ('tslearn',),
-    'subsection_order': ["examples/metrics", "examples/neighbors",
-                         "examples/clustering", "examples/classification",
-                         "examples/forecasting", "examples/autodiff", "examples/misc"].index,
+    'subsection_order': ExplicitOrder([
+        "examples/metrics", "examples/neighbors", "examples/clustering",
+        "examples/classification", "examples/forecasting", "examples/autodiff",
+        "examples/misc",
+    ]),
     'within_subsection_order': "FileNameSortKey",
     'image_scrapers': (matplotlib_svg_scraper,),
     'matplotlib_animations': True,
