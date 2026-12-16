@@ -267,23 +267,19 @@ def test_dba_subgradient_weights():
 
 
 def test_dba_subgradient_returns_best_barycenter():
-    # With a large, barely-decreasing step size the subgradient cost becomes
-    # non-monotonic: it reaches a good barycenter and then the later iterations
-    # diverge. Since the best barycenter is from before the divergence, running
-    # more (diverging) iterations must not change the returned barycenter.
-    # Comparing two runs on the same machine avoids any platform-dependent
-    # floating-point differences in the exact barycenter.
-    rng = np.random.RandomState(1)
-    time_series = rng.randn(8, 20, 1)
-    kwargs = dict(initial_step_size=1.0, final_step_size=0.9, tol=0,
-                  random_state=1)
-    bar_short = tslearn.barycenters.dtw_barycenter_averaging_subgradient(
-        time_series, max_iter=60, **kwargs
+    # For a single zero observation, each update multiplies the
+    # barycenter by 1 - 2 * eta = -2. Starting at 1, the two epochs
+    # give -2 and 4, with costs 4 and 16 respectively.
+    # Later in-place updates must preserve the best barycenter.
+    bar = tslearn.barycenters.dtw_barycenter_averaging_subgradient(
+        np.array([[[0.]]]),
+        init_barycenter=np.array([[1.]]),
+        initial_step_size=1.5,
+        final_step_size=1.5,
+        max_iter=2,
+        tol=0,
     )
-    bar_long = tslearn.barycenters.dtw_barycenter_averaging_subgradient(
-        time_series, max_iter=80, **kwargs
-    )
-    np.testing.assert_allclose(bar_short, bar_long)
+    np.testing.assert_array_equal(bar, [[-2.]])
 
 
 def test_softdtw_barycenter():
