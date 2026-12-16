@@ -394,6 +394,18 @@ def test_kshape():
     assert kshape.labels_[0] != kshape.labels_[10]
 
 
+def test_kshape_integer_initial_centers():
+    X = np.array([[-2, -1, 1, 2], [-2, -1, 2, 1], [-1, -2, 1, 2]])
+    X = X[..., np.newaxis]
+    init = X[:1].copy()
+    expected = KShape(n_clusters=1, init=init.astype(float)).fit(X)
+    model = KShape(n_clusters=1, init=init).fit(X)
+
+    np.testing.assert_allclose(model.cluster_centers_, expected.cluster_centers_)
+    np.testing.assert_allclose(model.inertia_, expected.inertia_)
+    np.testing.assert_array_equal(init, X[:1])
+
+
 def test_kshape_unnormalized_input():
     # predict z-normalizes its input, so fit must too, or labels_ disagrees
     # with predict on the training data

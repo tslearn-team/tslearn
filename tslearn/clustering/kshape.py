@@ -58,7 +58,8 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
         'random': choose k observations (rows) at random from data for the
         initial centroids.
         If an ndarray is passed, it should be of shape (n_clusters, ts_size, d)
-        and gives the initial centers.
+        and gives the initial centers. The centers are copied into a
+        floating-point array before fitting.
 
     Attributes
     ----------
@@ -160,7 +161,9 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
 
     def _fit_one_init(self, X, rs):
         if hasattr(self.init, '__array__'):
-            self.cluster_centers_ = self.init.copy()
+            self.cluster_centers_ = numpy.array(
+                self.init, dtype=X.dtype, copy=True
+            )
         elif self.init == "random":
             indices = rs.choice(X.shape[0], self.n_clusters, replace=False)
             self.cluster_centers_ = X[indices].copy()
