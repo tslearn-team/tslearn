@@ -12,6 +12,12 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `KernelKMeans` now assigns each time series to the closest cluster centroid in the kernel
+  feature space, as in kernel k-means. The squared distance ignored the squared norm of the
+  centroid and assumed `k(x, x) = 1`. With `kernel="linear"`, two well separated groups were
+  therefore not recovered. With normalized kernels such as `"gak"` or `"rbf"`, `inertia_` was
+  overestimated and some time series were assigned to a farther centroid.
+
 * `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
   DBA always ran its default of 30 iterations, so the documented default of 100 and any
   value set by the user were ignored. ([#876](https://github.com/tslearn-team/tslearn/issues/876))
