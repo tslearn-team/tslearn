@@ -80,6 +80,8 @@ class TimeSeriesFeatureSynchronizer(
         When timestamps are not provided, constant sampling periods are assumed for all features and identical
         start and stop timestamps are assumed for all features of a given times series.
         When timestamps are provided, features are synchronized on the temporal grid of the reference feature.
+        A feature with no observations remains NaN. The reference feature
+        must have at least one observation in each time series.
 
         Parameters
         ----------
@@ -117,6 +119,11 @@ class TimeSeriesFeatureSynchronizer(
                 raise ValueError("Timestamps must be increasing for each TS")
 
         ref_sizes = [_ts_size(ts[..., self.reference_feature_index]) for ts in X_]
+        if 0 in ref_sizes:
+            raise ValueError(
+                "The reference feature must have at least one observation "
+                "per time series"
+            )
         max_ref_size = max(ref_sizes)
 
         # Resize each feature
@@ -131,6 +138,8 @@ class TimeSeriesFeatureSynchronizer(
 
             for feature_index in range(ts.shape[-1]):
                 feature_size = _ts_size(ts[..., feature_index])
+                if feature_size == 0:
+                    continue
                 if timestamps is not None:
                     data_points_coordinates = (
                             timestamps[ts_index, :feature_size, feature_index]
