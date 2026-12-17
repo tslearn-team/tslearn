@@ -58,8 +58,7 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
         'random': choose k observations (rows) at random from data for the
         initial centroids.
         If an ndarray is passed, it should be of shape (n_clusters, ts_size, d)
-        and gives the initial centers. The centers are copied into a
-        floating-point array before fitting.
+        and gives the initial centers.
 
     Attributes
     ----------
