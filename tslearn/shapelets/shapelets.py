@@ -499,6 +499,9 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                           "but is likely to change in a future version.",
                           FutureWarning)
 
+        if hasattr(self, '_X_fit_dims'):
+            del self._X_fit_dims
+
         X, y = check_X_y(X, y, allow_nd=True, force_all_finite=False)
         X = self._preprocess_series(X)
         X = check_dims(X)

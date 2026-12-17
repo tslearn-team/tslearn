@@ -160,7 +160,9 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
 
     def _fit_one_init(self, X, rs):
         if hasattr(self.init, '__array__'):
-            self.cluster_centers_ = self.init.copy()
+            self.cluster_centers_ = numpy.array(
+                self.init, dtype=X.dtype, copy=True
+            )
         elif self.init == "random":
             indices = rs.choice(X.shape[0], self.n_clusters, replace=False)
             self.cluster_centers_ = X[indices].copy()
