@@ -701,3 +701,144 @@ def _load_txt_uea(dataset_path):
     X = to_time_series_dataset(data[:, 1:])
     y = data[:, 0].astype(int)
     return X, y
+
+
+def _parse_ts_bool(key, value):
+    value = value.strip().lower()
+    if value not in ("true", "false"):
+        raise ValueError(
+            "Invalid value %r for @%s in .ts header, expected true or false."
+            % (value, key)
+        )
+    return value == "true"
+
+
+def _parse_ts_series(fields, line_no):
+    """Convert the ``:`` separated fields of a .ts data line into one array
+    of shape (sz, d), padded with NaN if dimensions differ in length."""
+    dims = []
+    for field in fields:
+        tokens = field.replace("?", "nan").split(",")
+        try:
+            dims.append(numpy.array(tokens, dtype=float))
+        except ValueError as exc:
+            raise ValueError(
+                "Invalid value in .ts data line %d: %s" % (line_no, exc)
+            ) from None
+    sz = max(len(dim) for dim in dims)
+    ts = numpy.full((sz, len(dims)), numpy.nan)
+    for j, dim in enumerate(dims):
+        ts[:len(dim), j] = dim
+    return ts
+
+
+def _load_ts_uea(dataset_path):
+    """Load a file in the sktime/aeon ``.ts`` format.
+
+    The header keys (``@problemName``, ``@timeStamps``, ``@missing``,
+    ``@univariate``, ``@dimensions``, ``@equalLength``, ``@seriesLength``,
+    ``@classLabel``, ``@targetLabel`` and ``@data``) are case-insensitive.
+    Lines starting with ``#`` and empty lines are ignored.
+    In the data section, each line is one series. Dimensions are separated
+    by ``:`` and values by ``,``. ``?`` stands for a missing value. If
+    ``@classLabel true`` or ``@targetLabel true`` is set, the last ``:``
+    separated field of each line is the label.
+    Series of different lengths are padded with NaN.
+
+    Parameters
+    ----------
+    dataset_path: string of dataset_path
+        Path to the TS file to be read
+
+    Returns
+    -------
+    x: numpy array of shape (n_timeseries, n_timestamps, n_features)
+        Time series dataset
+    y: numpy array of shape (n_timeseries, ) or None
+        Vector of targets. Strings for ``@classLabel true`` (as returned by
+        the ARFF loader), floats for ``@targetLabel true`` and None if the
+        file has no label.
+
+    Raises
+    ------
+    ValueError: if the file is malformed or declares ``@timeStamps true``
+        (series with explicit time stamps are not supported)
+    Exception: on any other failure, e.g. if the given file does not exist
+    """
+    header = {}
+    series, labels = [], []
+    in_data = False
+    with open(dataset_path, encoding="utf-8", errors="replace") as f:
+        for line_no, line in enumerate(f, start=1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not in_data:
+                if not line.startswith("@"):
+                    raise ValueError(
+                        "Unexpected line %d in .ts header: %r"
+                        % (line_no, line[:50])
+                    )
+                parts = line[1:].split(None, 1)
+                key = parts[0].lower()
+                value = parts[1] if len(parts) > 1 else ""
+                if key == "data":
+                    in_data = True
+                    if _parse_ts_bool("timeStamps",
+                                      header.get("timestamps", "false")):
+                        raise ValueError(
+                            "Series with time stamps (@timeStamps true) are "
+                            "not supported."
+                        )
+                    has_class = (
+                        header.get("classlabel", "false").split(None, 1)[0]
+                        .lower() == "true"
+                    )
+                    has_target = _parse_ts_bool(
+                        "targetLabel", header.get("targetlabel", "false")
+                    )
+                    if has_class and has_target:
+                        raise ValueError(
+                            "@classLabel and @targetLabel are both true."
+                        )
+                    has_label = has_class or has_target
+                    n_dims = int(header["dimensions"]) \
+                        if "dimensions" in header else None
+                    equal_length = _parse_ts_bool(
+                        "equalLength", header.get("equallength", "false")
+                    )
+                    sz = int(header["serieslength"]) \
+                        if "serieslength" in header else None
+                else:
+                    header[key] = value
+                continue
+            fields = line.split(":")
+            label = fields.pop().strip() if has_label else None
+            if n_dims is None:
+                n_dims = len(fields)
+            elif len(fields) != n_dims:
+                raise ValueError(
+                    ".ts data line %d has %d dimensions, expected %d."
+                    % (line_no, len(fields), n_dims)
+                )
+            ts = _parse_ts_series(fields, line_no)
+            if equal_length and sz is not None and len(ts) != sz:
+                raise ValueError(
+                    ".ts data line %d has length %d but the header declares "
+                    "@equalLength true and @seriesLength %d."
+                    % (line_no, len(ts), sz)
+                )
+            series.append(ts)
+            labels.append(label)
+    if not in_data:
+        raise ValueError("No @data section found in .ts file.")
+    if not series:
+        raise ValueError("No series found in .ts file.")
+    X = to_time_series_dataset(series)
+    if has_class:
+        y = numpy.array(labels, dtype=str)
+    elif has_target:
+        y = numpy.array(labels, dtype=float)
+    else:
+        y = None
+    return X, y
