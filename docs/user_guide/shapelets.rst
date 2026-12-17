@@ -99,6 +99,15 @@ module but this can be done internally by the algorithm itself by setting the
 ``scale``
 parameter.
 
+Class weights
+-------------
+
+When classes occur at different frequencies, pass ``class_weight="balanced"``
+to ``fit`` to weight the training loss inversely by the observed class
+frequencies. You can also supply a dictionary that maps your original labels
+to weights. See :ref:`sphx_glr_auto_examples_classification_plot_shapelet_class_weights.py`
+for a worked example.
+
 Implementation note
 -------------------
 The LearningShapelets implementation depends on ``Keras`` (v3+) which requires a dedicated backend.
