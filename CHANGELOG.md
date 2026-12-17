@@ -20,6 +20,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
   order than the patches, so on multivariate time series `transform`, `locate`, `predict`
   and the training loss used a value that is not the distance to `shapelets_`. ([#874](https://github.com/tslearn-team/tslearn/issues/874))
   Univariate models are unchanged. Multivariate models fitted before this fix should be refitted.
+* `KShape.fit` now accepts integer arrays as initial cluster centers. Previously,
+  passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
 
