@@ -10,6 +10,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
+### Changed
+
+* `dtw` and `cdist_dtw` with the NumPy backend now compute the score with two rolling rows instead of the full accumulated cost matrix. Memory drops from O(sz1 * sz2) to O(sz2) and the unconstrained case no longer allocates the mask. Results are bitwise unchanged. ([#350](https://github.com/tslearn-team/tslearn/issues/350))
+
 ### Fixed
 
 * `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,

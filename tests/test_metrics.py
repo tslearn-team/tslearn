@@ -9,6 +9,7 @@ from scipy.spatial.distance import cdist
 from tslearn.backend.backend import Backend, cast, instantiate_backend
 import tslearn.clustering
 import tslearn.metrics
+from tslearn.metrics._masks import GLOBAL_CONSTRAINT_CODE
 from tslearn.utils.utils import to_time_series
 
 
@@ -1308,3 +1309,92 @@ def test_cdist_feature_size_mismatch(func):
 
     with pytest.raises(ValueError, match="same feature size"):
         func(dataset1, dataset2)
+
+
+_DTW_SCORE_CONSTRAINTS = (
+    [{}]
+    + [{"global_constraint": "sakoe_chiba", "sakoe_chiba_radius": r} for r in (0, 1, 3, 10)]
+    + [{"sakoe_chiba_radius": 2}, {"global_constraint": "sakoe_chiba"}]
+    + [{"global_constraint": "itakura", "itakura_max_slope": s} for s in (1.0, 1.5, 2.0, 3.0)]
+    + [{"itakura_max_slope": 2.0}, {"global_constraint": "itakura"}]
+)
+
+
+@pytest.mark.parametrize("kwargs", _DTW_SCORE_CONSTRAINTS)
+@pytest.mark.parametrize("n_features", [1, 3])
+def test_dtw_score_equals_accumulated_matrix(kwargs, n_features):
+    # The rolling-row score must be bitwise identical to the last cell of
+    # the accumulated matrix, including infeasible constraints (inf).
+    rng = np.random.RandomState(0)
+    constraint = kwargs.get("global_constraint")
+    for sz1, sz2 in [(1, 1), (1, 7), (7, 1), (2, 2), (5, 5), (6, 11), (11, 6),
+                     (9, 10), (10, 9), (30, 12), (12, 30), (40, 40)]:
+        for _ in range(3):
+            s1 = rng.randn(sz1, n_features)
+            s2 = rng.randn(sz2, n_features)
+            try:
+                mask = tslearn.metrics.compute_mask(
+                    sz1, sz2,
+                    GLOBAL_CONSTRAINT_CODE[constraint],
+                    kwargs.get("sakoe_chiba_radius"),
+                    kwargs.get("itakura_max_slope"),
+                )
+            except RuntimeWarning:
+                # Infeasible Itakura constraint: dtw must raise as well.
+                with pytest.raises(RuntimeWarning):
+                    tslearn.metrics.dtw(s1, s2, **kwargs)
+                continue
+            expected = np.sqrt(
+                tslearn.metrics.dtw_accumulated_matrix(s1, s2, mask, be="numpy")[-1, -1]
+            )
+            actual = tslearn.metrics.dtw(s1, s2, **kwargs)
+            assert actual == expected
+            assert np.isinf(actual) == np.isinf(expected)
+
+
+def test_dtw_score_infeasible_itakura_raises():
+    s1 = np.arange(30.0)
+    s2 = np.arange(3.0)
+    with pytest.raises(RuntimeWarning):
+        tslearn.metrics.dtw(s1, s2, global_constraint="itakura")
+
+
+def test_dtw_score_both_constraints_without_code_warns():
+    s = np.arange(5.0)
+    with pytest.raises(RuntimeWarning):
+        tslearn.metrics.dtw(s, s, sakoe_chiba_radius=1, itakura_max_slope=2.0)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"global_constraint": "sakoe_chiba", "sakoe_chiba_radius": 2}])
+def test_cdist_dtw_equals_pairwise_dtw(kwargs):
+    rng = np.random.RandomState(2)
+    X = [rng.randn(rng.randint(1, 15), 2) for _ in range(5)]
+    Y = [rng.randn(rng.randint(1, 15), 2) for _ in range(4)]
+    D = tslearn.metrics.cdist_dtw(X, Y, n_jobs=1, **kwargs)
+    for i, x in enumerate(X):
+        for j, y in enumerate(Y):
+            expected = np.sqrt(tslearn.metrics.dtw_accumulated_matrix(
+                x, y,
+                tslearn.metrics.compute_mask(
+                    len(x), len(y),
+                    GLOBAL_CONSTRAINT_CODE[kwargs.get("global_constraint")],
+                    kwargs.get("sakoe_chiba_radius"), None),
+                be="numpy")[-1, -1])
+            assert D[i, j] == expected
+            assert D[i, j] == tslearn.metrics.dtw(x, y, **kwargs)
+
+
+def test_dtw_score_sakoe_chiba_exhaustive_sizes():
+    # Per-row band bounds must match the Sakoe-Chiba mask for all size pairs.
+    rng = np.random.RandomState(3)
+    for sz1 in range(1, 13):
+        for sz2 in range(1, 13):
+            s1, s2 = rng.randn(sz1), rng.randn(sz2)
+            for radius in range(15):
+                mask = tslearn.metrics.compute_mask(sz1, sz2, 2, radius, None)
+                expected = np.sqrt(
+                    tslearn.metrics.dtw_accumulated_matrix(s1, s2, mask, be="numpy")[-1, -1]
+                )
+                assert tslearn.metrics.dtw(
+                    s1, s2, global_constraint="sakoe_chiba", sakoe_chiba_radius=radius
+                ) == expected

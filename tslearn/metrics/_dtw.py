@@ -380,13 +380,105 @@ else:
     _acc_matrix_from_dist_matrix = _njit_acc_matrix_from_dist_matrix
 
 
+@njit(nogil=True)
+def _njit_dtw_score(s1, s2, mode, radius, mask):
+    """DTW score with two rolling rows, O(sz2) memory.
+
+    Computes the same cells in the same order as
+    ``_njit_accumulated_matrix`` and returns its last cell.
+    Cells outside the allowed region stay infinite.
+
+    mode 0: all cells, 1: Sakoe-Chiba band derived from ``radius``
+    (``radius >= 0``), 2: cells where ``mask`` is True.
+    """
+    l1 = s1.shape[0]
+    l2 = s2.shape[0]
+    prev = numpy.full(l2 + 1, numpy.inf)
+    cur = numpy.full(l2 + 1, numpy.inf)
+    prev[0] = 0.0
+    # Column range written last into ``prev`` and ``cur`` (stale cells).
+    prev_lo = 0
+    prev_hi = 0
+    cur_lo = 0
+    cur_hi = 0
+
+    for i in range(l1):
+        for j in range(cur_lo, cur_hi):
+            cur[j + 1] = numpy.inf
+        cur[0] = numpy.inf
+        lo = 0
+        hi = l2
+        if mode == 1:
+            if l1 <= l2:
+                lo = max(0, i - radius)
+                hi = min(l2, min(l2, i + l2 - l1 + radius) + 1)
+            else:
+                lo = max(0, i - (l1 - l2 + radius))
+                hi = min(l2, i + radius + 1)
+
+        for j in range(lo, hi):
+            if mode != 2 or mask[i, j]:
+                dist = 0.0
+                for di in range(s1[i].shape[0]):
+                    diff = s1[i][di] - s2[j][di]
+                    dist += diff * diff
+                cur[j + 1] = dist
+                cur[j + 1] += min(prev[j + 1], cur[j], prev[j])
+
+        new_cur_lo = prev_lo
+        new_cur_hi = prev_hi
+        prev_lo = lo
+        prev_hi = hi
+        cur_lo = new_cur_lo
+        cur_hi = new_cur_hi
+        tmp = prev
+        prev = cur
+        cur = tmp
+    return prev[l2]
+
+
 def __make_dtw(backend):
     if backend is numpy:
-        compute_mask_ = _njit_compute_mask
-        accumulated_matrix_ = _njit_accumulated_matrix
-    else:
-        compute_mask_ = _compute_mask
-        accumulated_matrix_ = _accumulated_matrix
+        def _dtw_numpy(
+            s1,
+            s2,
+            global_constraint=0,
+            sakoe_chiba_radius=None,
+            itakura_max_slope=None,
+        ):
+            l1 = s1.shape[0]
+            l2 = s2.shape[0]
+            mode = 2
+            radius = 0
+            mask = numpy.empty((0, 0), dtype=numpy.bool_)
+            if (
+                global_constraint != 1
+                and global_constraint != 2
+                and sakoe_chiba_radius is None
+                and itakura_max_slope is None
+            ):
+                mode = 0
+            elif (
+                global_constraint == 2
+                or (global_constraint == 0 and sakoe_chiba_radius is not None)
+            ) and (
+                global_constraint != 0 or itakura_max_slope is None
+            ):
+                radius = 1
+                if sakoe_chiba_radius is not None:
+                    radius = sakoe_chiba_radius
+                if radius >= 0:
+                    mode = 1
+            if mode == 2:
+                mask = _njit_compute_mask(
+                    l1, l2, global_constraint, sakoe_chiba_radius, itakura_max_slope
+                )
+            return numpy.sqrt(_njit_dtw_score(s1, s2, mode, radius, mask))
+
+        return njit(nogil=True)(_dtw_numpy)
+
+    compute_mask_ = _compute_mask
+    accumulated_matrix_ = _accumulated_matrix
 
     def _dtw_generic(
         s1,
@@ -399,10 +491,7 @@ def __make_dtw(backend):
         cum_sum = accumulated_matrix_(s1, s2, mask)
         return backend.sqrt(cum_sum[-1, -1])
 
-    if backend is numpy:
-        return njit(nogil=True)(_dtw_generic)
-    else:
-        return _dtw_generic
+    return _dtw_generic
 
 
 _njit_dtw = __make_dtw(numpy)
