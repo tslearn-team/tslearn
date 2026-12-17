@@ -12,6 +12,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
+  Soft-DTW can be negative, so squaring it made `n_init` keep the
+  restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
 * `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
   DBA always ran its default of 30 iterations, so the documented default of 100 and any
   value set by the user were ignored. ([#876](https://github.com/tslearn-team/tslearn/issues/876))
