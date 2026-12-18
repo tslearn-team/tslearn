@@ -50,3 +50,31 @@ def test_TimeSeriesFeatureSynchronizer():
     ])
     with pytest.raises(ValueError):
         synchronizer.fit_transform(data, timestamps=timestamps)
+
+
+@pytest.mark.parametrize("use_timestamps", [False, True])
+def test_synchronize_missing_feature(use_timestamps):
+    data = np.array([
+        [[1, np.nan, 10], [2, np.nan, 30], [3, np.nan, np.nan]],
+        [[4, 5, 6], [7, 8, 9], [np.nan, np.nan, np.nan]],
+    ])
+    timestamps = None
+    if use_timestamps:
+        timestamps = np.array([
+            [[0, "NaT", 0], [1, "NaT", 2], [2, "NaT", "NaT"]],
+            [[0, 0, 0], [1, 1, 1], ["NaT", "NaT", "NaT"]],
+        ], dtype="datetime64[D]")
+
+    expected = data.copy()
+    expected[0, :, 2] = [10, 20, 30]
+    result = TimeSeriesFeatureSynchronizer().fit_transform(
+        data, timestamps=timestamps
+    )
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_missing_reference_feature():
+    data = [[[1, 2], [3, 4]], [[5, np.nan], [6, np.nan]]]
+    synchronizer = TimeSeriesFeatureSynchronizer(reference_feature_index=1)
+    with pytest.raises(ValueError, match="reference feature"):
+        synchronizer.fit_transform(data)
