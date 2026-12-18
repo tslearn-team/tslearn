@@ -60,6 +60,22 @@ def test_conversions():
     )
 
 
+def test_from_tsfresh_dataset_preserves_id_order():
+    pd = pytest.importorskip("pandas")
+    frame = pd.DataFrame({
+        "id": [1, 0, 1],
+        "time": [0, 0, 1],
+        "b": [10, 20, 11],
+        "a": [100, 200, 101],
+    })
+
+    expected = np.array([
+        [[10, 100], [11, 101]],
+        [[20, 200], [np.nan, np.nan]],
+    ])
+    assert_allclose(tslearn.utils.from_tsfresh_dataset(frame), expected)
+
+
 def test_conversions_with_pandas():
     pytest.importorskip('pandas')
     n, sz, d = 15, 10, 3

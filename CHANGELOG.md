@@ -27,6 +27,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+* `from_tsfresh_dataset` now returns series in order of first appearance of
+  their IDs instead of relying on the iteration order of a set.
 
 ## [v0.11.0]
 
