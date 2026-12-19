@@ -82,18 +82,19 @@ def test_shapelet_class_weight(y, minority_label, class_weight):
 
     # Identical series isolate the effect of the labels on the training loss.
     X = np.tile([0, 1, 2, 1, 0], (len(y), 1))
-    clf = shapelets.LearningShapelets(
+    params = dict(
         n_shapelets_per_size={3: 1},
         max_iter=1,
         random_state=0,
         scale=True,
     )
-    clf.fit(X, y)
+    clf = shapelets.LearningShapelets(**params).fit(X, y)
     minority_index = np.where(clf.classes_ == minority_label)[0][0]
     unweighted_probability = clf.predict_proba(X[:1])[0, minority_index]
 
-    clf.fit(X, y, class_weight=class_weight)
-    weighted_probability = clf.predict_proba(X[:1])[0, minority_index]
+    weighted = shapelets.LearningShapelets(class_weight=class_weight, **params)
+    weighted.fit(X, y)
+    weighted_probability = weighted.predict_proba(X[:1])[0, minority_index]
 
     assert weighted_probability > unweighted_probability
 

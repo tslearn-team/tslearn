@@ -10,6 +10,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
+### Added
+
+* `LearningShapelets` gains a `class_weight` parameter that weights the training loss per class.
+  It accepts a dictionary keyed by the class labels or `"balanced"`. ([#499](https://github.com/tslearn-team/tslearn/issues/499))
+
 ### Fixed
 
 * `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,

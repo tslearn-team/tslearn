@@ -356,7 +356,8 @@ def test_serialize_shapelets():
             optimizer=Adam(0.01),
             max_iter=1,
             max_size=10,
-            random_state=42
+            random_state=42,
+            class_weight={label.item(): 2.0 for label in numpy.unique(y)}
         )
         _check_not_fitted(shp)
         shp.fit(X, y)

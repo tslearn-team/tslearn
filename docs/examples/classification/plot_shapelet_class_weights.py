@@ -27,7 +27,8 @@ for class_weight in (None, "balanced"):
         optimizer="adam",
         random_state=0,
         scale=True,
+        class_weight=class_weight,
     )
-    model.fit(X_train, y_train, class_weight=class_weight)
+    model.fit(X_train, y_train)
     score = balanced_accuracy_score(y_test, model.predict(X_test))
     print(f"class_weight={class_weight!r}, balanced accuracy={score:.2f}")

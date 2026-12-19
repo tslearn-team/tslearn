@@ -102,9 +102,9 @@ parameter.
 Class weights
 -------------
 
-When classes occur at different frequencies, pass ``class_weight="balanced"``
-to ``fit`` to weight the training loss inversely by the observed class
-frequencies. You can also supply a dictionary that maps your original labels
+When classes occur at different frequencies, set ``class_weight="balanced"``
+when you create the model to weight the training loss inversely by the
+observed class frequencies. You can also supply a dictionary that maps your original labels
 to weights. See :ref:`sphx_glr_auto_examples_classification_plot_shapelet_class_weights.py`
 for a worked example.
 
