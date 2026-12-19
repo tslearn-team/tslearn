@@ -15,6 +15,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
+* `KernelKMeans` now assigns each time series to the closest cluster centroid in the kernel
+  feature space, as in kernel k-means. The squared distance ignored the squared norm of the
+  centroid and assumed `k(x, x) = 1`. With `kernel="linear"`, two well separated groups were
+  therefore not recovered. With normalized kernels such as `"gak"` or `"rbf"`, `inertia_` was
+  overestimated and some time series were assigned to a farther centroid.
 * `TimeSeriesKMeans` with `metric="dtw"` now passes `max_iter_barycenter` to DBA. Before,
   DBA always ran its default of 30 iterations, so the documented default of 100 and any
   value set by the user were ignored. ([#876](https://github.com/tslearn-team/tslearn/issues/876))
