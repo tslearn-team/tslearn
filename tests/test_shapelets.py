@@ -69,6 +69,36 @@ def test_shapelets():
     assert clf.shapelets_as_time_series_.shape == (6, 3, 2)
 
 
+@pytest.mark.parametrize(
+    "y, minority_label, class_weight",
+    [
+        (["common"] * 6 + ["rare"] * 2, "rare", {"rare": 4}),
+        (["common"] * 6 + ["rare"] * 2, "rare", "balanced"),
+        ([10] * 6 + [20] * 3 + [30] * 2, 30, {30: 4}),
+    ],
+)
+def test_shapelet_class_weight(y, minority_label, class_weight):
+    shapelets = pytest.importorskip("tslearn.shapelets", exc_type=ImportError)
+
+    # Identical series isolate the effect of the labels on the training loss.
+    X = np.tile([0, 1, 2, 1, 0], (len(y), 1))
+    params = dict(
+        n_shapelets_per_size={3: 1},
+        max_iter=1,
+        random_state=0,
+        scale=True,
+    )
+    clf = shapelets.LearningShapelets(**params).fit(X, y)
+    minority_index = np.where(clf.classes_ == minority_label)[0][0]
+    unweighted_probability = clf.predict_proba(X[:1])[0, minority_index]
+
+    weighted = shapelets.LearningShapelets(class_weight=class_weight, **params)
+    weighted.fit(X, y)
+    weighted_probability = weighted.predict_proba(X[:1])[0, minority_index]
+
+    assert weighted_probability > unweighted_probability
+
+
 def test_shapelet_lengths():
     shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
 

@@ -29,6 +29,7 @@ from keras.saving import (
 import numpy
 
 from sklearn.base import ClassifierMixin, TransformerMixin, BaseEstimator
+from sklearn.utils.class_weight import compute_class_weight
 from sklearn.utils.validation import check_is_fitted
 from sklearn.utils.multiclass import unique_labels
 
@@ -364,6 +365,12 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
         generator; If None, the random number generator is the RandomState
         instance used by `np.random`.
 
+    class_weight : dict, "balanced" or None (default: None)
+        Weights for the training loss, keyed by the original class labels.
+        Unspecified labels have weight 1. Use "balanced" to compute weights
+        inversely proportional to class frequencies in the training labels.
+        If None, all classes have equal weight.
+
     Attributes
     ----------
     shapelets_ : numpy.ndarray of objects, each object being a time series
@@ -424,7 +431,8 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                  total_lengths=3,
                  max_size=None,
                  scale=False,
-                 random_state=None):
+                 random_state=None,
+                 class_weight=None):
         self.n_shapelets_per_size = n_shapelets_per_size
         self.max_iter = max_iter
         self.batch_size = batch_size
@@ -436,6 +444,7 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
         self.max_size = max_size
         self.scale = scale
         self.random_state = random_state
+        self.class_weight = class_weight
 
     @property
     def _n_shapelet_sizes(self):
@@ -509,6 +518,12 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
 
         y_ = self._preprocess_labels(y)
         n_labels = len(self.classes_)
+        keras_class_weight = None
+        if self.class_weight is not None:
+            weights = compute_class_weight(
+                self.class_weight, classes=self.classes_, y=y
+            )
+            keras_class_weight = dict(enumerate(weights))
 
         if self.random_state is not None:
             set_random_seed(seed=self.random_state)
@@ -536,6 +551,7 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
             X,
             y_,
             batch_size=self.batch_size,
+            class_weight=keras_class_weight,
             epochs=self.max_iter,
             verbose=self.verbose
         )
@@ -991,6 +1007,13 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
                 }
             setattr(inst, p, model_params[p])
         inst._X_fit_dims = tuple(inst._X_fit_dims)
+        if isinstance(inst.class_weight, dict):
+            # Keys are encoded with strings in json
+            labels = {str(label): label for label in inst.classes_}
+            inst.class_weight = {
+                labels.get(label, label): weight
+                for label, weight in inst.class_weight.items()
+            }
         inst._build_auxiliary_models()
 
         return inst
