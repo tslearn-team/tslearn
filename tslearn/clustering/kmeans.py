@@ -868,7 +868,8 @@ class TimeSeriesKMeans(
         self.labels_ = None
         self.inertia_ = numpy.inf
         self.cluster_centers_ = None
-        self._squared_inertia = True
+        # Soft-DTW can be negative
+        self._squared_inertia = self.metric != "softdtw" or self.dtw_inertia
 
         self.n_iter_ = 0
 

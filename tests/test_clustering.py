@@ -366,20 +366,33 @@ def test_kmeans_inertia_matches_centers_at_iteration_limit(metric):
 
     np.testing.assert_allclose(model.cluster_centers_, [[[5.]]])
     distances = model.transform(X)
-    assert model.inertia_ == pytest.approx(np.mean(distances[:, 0] ** 2))
+    if metric == "softdtw":
+        # Soft-dtw can be negative
+        assert model.inertia_ == pytest.approx(np.mean(distances[:, 0]))
+    else:
+        assert model.inertia_ == pytest.approx(np.mean(distances[:, 0] ** 2))
 
 
-def test_kmeans_selects_restart_using_final_centers():
-    X = np.array([1., 13., 15., 20., 22., 27., 30., 42.]).reshape(-1, 1, 1)
-    params = dict(n_clusters=3, max_iter=1, init="random")
+@pytest.mark.parametrize("metric", ["euclidean", "dtw", "softdtw"])
+def test_kmeans_selects_restart(metric):
+    n_init = 4
+    X = random_walks(n_ts=5, sz=12, d=1, random_state=1)
+    params = dict(metric=metric, n_clusters=3, max_iter=5, max_iter_barycenter=5, init="random")
     rng = np.random.RandomState(0)
     candidates = [TimeSeriesKMeans(random_state=rng, **params).fit(X)
-                  for _ in range(2)]
-    candidate_scores = [np.mean(model.transform(X).min(axis=1) ** 2)
-                        for model in candidates]
+                  for _ in range(n_init)]
+    if metric == "softdtw":
+        candidate_scores = [np.mean(model.transform(X).min(axis=1))
+                            for model in candidates]
+    else:
+        candidate_scores = [np.mean(model.transform(X).min(axis=1) ** 2)
+                            for model in candidates]
 
-    selected = TimeSeriesKMeans(n_init=2, random_state=0, **params).fit(X)
-    selected_score = np.mean(selected.transform(X).min(axis=1) ** 2)
+    selected = TimeSeriesKMeans(n_init=n_init, random_state=0, **params).fit(X)
+    if metric == "softdtw":
+        selected_score = np.mean(selected.transform(X).min(axis=1))
+    else:
+        selected_score = np.mean(selected.transform(X).min(axis=1) ** 2)
 
     assert selected_score == pytest.approx(min(candidate_scores))
     assert selected.inertia_ == pytest.approx(selected_score)
@@ -440,6 +453,18 @@ def test_kshape():
     assert all(kshape.labels_[0] == kshape.labels_[:10])
     assert all(kshape.labels_[10] == kshape.labels_[10:])
     assert kshape.labels_[0] != kshape.labels_[10]
+
+
+def test_kshape_integer_initial_centers():
+    X = np.array([[-2, -1, 1, 2], [-2, -1, 2, 1], [-1, -2, 1, 2]])
+    X = X[..., np.newaxis]
+    init = X[:1].copy()
+    expected = KShape(n_clusters=1, init=init.astype(float)).fit(X)
+    model = KShape(n_clusters=1, init=init).fit(X)
+
+    np.testing.assert_allclose(model.cluster_centers_, expected.cluster_centers_)
+    np.testing.assert_allclose(model.inertia_, expected.inertia_)
+    np.testing.assert_array_equal(init, X[:1])
 
 
 def test_kshape_unnormalized_input():
