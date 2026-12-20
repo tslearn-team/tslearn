@@ -975,6 +975,19 @@ def test_cdist_soft_dtw():
         tslearn.metrics.cdist_soft_dtw_normalized(dataset1, dataset2, n_jobs=2)
     )
 
+    # Datasets of different lengths
+    for be in backends:
+        for array_type in array_types:
+            shorter = cast(rng.rand(3, 7, 2), array_type)
+            np.testing.assert_allclose(
+                tslearn.metrics.cdist_soft_dtw_normalized(
+                    dataset1, shorter, be=be
+                ),
+                tslearn.metrics.cdist_soft_dtw_normalized(
+                    dataset1, shorter, n_jobs=2, be=be
+                ),
+            )
+
 
 def test_dtw_path_with_empty_or_nan_inputs():
     for be in backends:

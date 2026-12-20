@@ -1186,9 +1186,12 @@ def _cdist_soft_dtw_normalized(
                     itakura_max_slope=itakura_max_slope,
             )
 
+            # The two datasets can be padded to different lengths, so go
+            # through them one after the other instead of stacking them
             self_dists = Parallel(n_jobs=n_jobs, prefer="threads", verbose=verbose)(
                 delayed(soft_dtw_variable_lenght)(ts)
-                for ts in be.vstack((dataset1, dataset2))
+                for dataset in (dataset1, dataset2)
+                for ts in dataset
             )
             self_dists_dataset1 = be.array(self_dists[:len(dataset1)]).reshape(-1, 1)
             self_dists_dataset2 = be.array(self_dists[len(dataset1):]).reshape(-1, 1)
