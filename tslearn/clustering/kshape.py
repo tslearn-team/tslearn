@@ -248,8 +248,9 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
             except EmptyClusterError:
                 if self.verbose:
                     print("Resumed because of empty cluster")
-        self.norms_centroids_ = numpy.linalg.norm(self.cluster_centers_,
-                                                  axis=(1, 2))
+        centroids = (self.cluster_centers_ if best_correct_centroids is None
+                     else best_correct_centroids)
+        self.norms_centroids_ = numpy.linalg.norm(centroids, axis=(1, 2))
         self._post_fit(X_, best_correct_centroids, min_inertia)
         return self
 

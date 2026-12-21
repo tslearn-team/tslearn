@@ -407,6 +407,23 @@ def test_kshape():
     assert kshape.labels_[0] != kshape.labels_[10]
 
 
+def test_kshape_restores_centroid_norms_after_failed_restart():
+    rng = np.random.default_rng(2)
+    templates = rng.normal(size=(4, 8, 3))
+    X = templates[rng.choice(len(templates), 9)]
+    X += 0.02 * rng.normal(size=X.shape)
+    # Constant channels give the initial centers different norms.
+    X = np.where(rng.random((len(X), 1, X.shape[-1])) < 0.55, 0.0, X)
+
+    model = KShape(n_clusters=4, n_init=8, max_iter=5, random_state=2)
+    labels = model.fit_predict(X)
+
+    np.testing.assert_array_equal(np.unique(labels), np.arange(4))
+    norms = np.linalg.norm(model.cluster_centers_, axis=(1, 2))
+    np.testing.assert_allclose(model.norms_centroids_, norms)
+    np.testing.assert_array_equal(labels, model.predict(X))
+
+
 def test_kshape_integer_initial_centers():
     X = np.array([[-2, -1, 1, 2], [-2, -1, 2, 1], [-1, -2, 1, 2]])
     X = X[..., np.newaxis]
