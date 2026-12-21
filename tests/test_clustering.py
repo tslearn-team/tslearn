@@ -11,6 +11,7 @@ from sklearn.exceptions import ConvergenceWarning, NotFittedError
 from sklearn.utils.validation import check_is_fitted
 
 from tslearn.barycenters import dtw_barycenter_averaging_petitjean
+from tslearn.clustering import utils as clustering_utils
 from tslearn.clustering import (
     EmptyClusterError,
     TimeSeriesKMeans,
@@ -545,6 +546,44 @@ def test_silhouette():
         0.17953934,
         rel_tol=1e-07
     )
+
+
+@pytest.mark.parametrize(
+    "metric, distance_function",
+    [(None, "_cdist_dtw"), ("dtw", "_cdist_dtw"),
+     ("softdtw", "_cdist_soft_dtw_normalized"), ("euclidean", "cdist")],
+)
+def test_silhouette_calc_only_sampled_distances(monkeypatch, metric,
+                                                distance_function):
+    X = random_walks(n_ts=21, sz=12, d=2, random_state=19)
+    labels = ["one", "two", "three"] * 7
+    if metric != "euclidean":
+        X[::3, -2:] = np.nan
+    random_state = np.random.RandomState(91)
+    reference_state = np.random.RandomState(91)
+    original = getattr(clustering_utils, distance_function)
+    if metric == "euclidean":
+        flat = X.reshape(len(X), -1)
+        distances = cdist(flat, flat)
+    else:
+        distances = original(X)
+    expected = silhouette_score(
+        distances, labels, metric="precomputed", sample_size=9,
+        random_state=reference_state
+    )
+    problem_sizes = []
+
+    def record_size(dataset, *args, **kwargs):
+        problem_sizes.append(len(dataset))
+        return original(dataset, *args, **kwargs)
+
+    monkeypatch.setattr(clustering_utils, distance_function, record_size)
+    actual = silhouette_score(
+        X, labels, metric=metric, sample_size=9, random_state=random_state
+    )
+    assert actual == expected
+    assert random_state.randint(1000) == reference_state.randint(1000)
+    assert problem_sizes == [9]
 
 
 def test_silhouette_samples():

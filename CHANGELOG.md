@@ -28,6 +28,13 @@ Changelogs for this project are recorded in this file since v0.2.0.
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
 
+### Changed
+
+* `silhouette_score` samples time series before computing built-in distances
+  when `sample_size` is smaller than the dataset, avoiding a full pairwise
+  matrix for a sampled score.
+  ([#507](https://github.com/tslearn-team/tslearn/issues/507))
+
 ## [v0.11.0]
 
 ### Fixed

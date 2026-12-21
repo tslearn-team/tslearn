@@ -1,10 +1,15 @@
 """Clustering related toolbox."""
 import warnings
+from numbers import Integral
 
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics.cluster import silhouette_score as sklearn_silhouette
 from sklearn.metrics.cluster import silhouette_samples as \
     sklearn_silhouette_samples
+from sklearn.utils import check_random_state
+from sklearn.utils.validation import (
+    assert_all_finite, check_consistent_length, column_or_1d
+)
 from scipy.spatial.distance import cdist
 import numpy
 
@@ -101,7 +106,8 @@ def silhouette_score(X, labels, metric=None, sample_size=None,
         If None, dtw is used.
     sample_size : int or None (default: None)
         The size of the sample to use when computing the Silhouette Coefficient
-        on a random subset of the data.
+        on a random subset of the data. For the built-in distance metrics,
+        only distances between the sampled time series are computed.
         If ``sample_size is None``, no sampling is used.
     metric_params : dict or None (default: None)
         Parameter values for the chosen metric.
@@ -183,10 +189,33 @@ def silhouette_score(X, labels, metric=None, sample_size=None,
     metric_params_.update(kwds)
     for k in ("be", "n_jobs", "verbose"):
         metric_params_.pop(k, None)
+    if metric != "precomputed":
+        X = to_time_series_dataset(X, be=be)
+
+    sample_order = None
+    if (
+        metric in (None, "dtw", "softdtw", "euclidean")
+        and isinstance(sample_size, Integral)
+        and 0 < sample_size < len(X)
+    ):
+        if metric == "euclidean":
+            assert_all_finite(X, input_name="X")
+        labels = column_or_1d(labels, warn=True)
+        assert_all_finite(labels, input_name="y")
+        check_consistent_length(X, labels)
+        generator = check_random_state(random_state)
+        indices = generator.permutation(len(X))[:sample_size]
+        # Keep the original pair orientation while computing distances. Restore
+        # sklearn's sampled order before reducing the scores.
+        sorted_indices = numpy.sort(indices)
+        sample_order = numpy.searchsorted(sorted_indices, indices)
+        X = X[sorted_indices]
+        labels = labels[indices]
+        sample_size = None
+
     if metric == "precomputed":
         sklearn_X = X
     elif metric == "dtw" or metric is None:
-        X = to_time_series_dataset(X, be=be)
         sklearn_X = _cdist_dtw(
             X,
             n_jobs=n_jobs,
@@ -195,7 +224,6 @@ def silhouette_score(X, labels, metric=None, sample_size=None,
             **metric_params_
         )
     elif metric == "softdtw":
-        X = to_time_series_dataset(X)
         sklearn_X = _cdist_soft_dtw_normalized(
             X,
             n_jobs=n_jobs,
@@ -204,13 +232,11 @@ def silhouette_score(X, labels, metric=None, sample_size=None,
             **metric_params_
         )
     elif metric == "euclidean":
-        X_ = to_time_series_dataset(X, be=be)
-        X_ = X_.reshape((X_.shape[0], -1))
+        X_ = X.reshape((X.shape[0], -1))
         sklearn_X = cdist(X_, X_, metric="euclidean")
     else:
-        X_ = to_time_series_dataset(X, be=be)
-        n, sz, d = X_.shape
-        sklearn_X = X_.reshape((n, -1))
+        n, sz, d = X.shape
+        sklearn_X = X.reshape((n, -1))
 
         def sklearn_metric(x, y):
             return metric(
@@ -221,6 +247,9 @@ def silhouette_score(X, labels, metric=None, sample_size=None,
                                 remove_nans=True,
                                 backend=be)
             )
+    if sample_order is not None:
+        sklearn_X = sklearn_X[sample_order].T[sample_order].T
+
     return sklearn_silhouette(X=sklearn_X,
                               labels=labels,
                               metric=sklearn_metric,
