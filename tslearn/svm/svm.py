@@ -2,7 +2,9 @@
 The :mod:`tslearn.svm.svm` module contains Support Vector Classifier (SVC) and
 Support Vector Regressor (SVR) models for time series.
 """
+from sklearn import get_config
 from sklearn.svm import SVC, SVR
+from sklearn.utils import gen_batches
 from sklearn.base import ClassifierMixin, RegressorMixin, BaseEstimator
 from sklearn.utils.validation import check_is_fitted
 import numpy
@@ -39,7 +41,7 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
         check_is_fitted(self, ['svm_estimator_', '_X_fit'])
         return getattr(self, "svm_estimator_").intercept_
 
-    def _preprocess_sklearn(self, X, y=None, fit_time=False):
+    def _validate_time_series(self, X, y=None, fit_time=False):
         force_all_finite = self.kernel not in VARIABLE_LENGTH_METRICS
         if y is None:
             X = check_array(X, allow_nd=True,
@@ -48,16 +50,7 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
             X, y = check_X_y(X, y, allow_nd=True,
                              force_all_finite=force_all_finite)
         X = to_time_series_dataset(X)
-        nb_features = X.shape[-1]
-
-        if fit_time:
-            self._X_fit = X
-            if self.gamma == "auto" and self.kernel == "gak":
-                self.gamma_ = gamma_soft_dtw(X, random_state=self.random_state)
-            else:
-                self.gamma_ = self.gamma
-            self.classes_ = numpy.unique(y)
-        else:
+        if not fit_time:
             check_is_fitted(self, ['svm_estimator_', '_X_fit'])
             X = check_dims(
                 X,
@@ -65,6 +58,18 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
                 extend=True,
                 check_n_features_only=(self.kernel in VARIABLE_LENGTH_METRICS)
             )
+        return X, y
+
+    def _preprocess_sklearn(self, X, y=None, fit_time=False):
+        X, y = self._validate_time_series(X, y, fit_time)
+        nb_features = X.shape[-1]
+        if fit_time:
+            self._X_fit = X
+            if self.gamma == "auto" and self.kernel == "gak":
+                self.gamma_ = gamma_soft_dtw(X, random_state=self.random_state)
+            else:
+                self.gamma_ = self.gamma
+            self.classes_ = numpy.unique(y)
 
         if self.kernel in VARIABLE_LENGTH_METRICS:
             assert self.kernel == "gak"
@@ -86,6 +91,44 @@ class TimeSeriesSVMMixin(TimeSeriesMixin):
             sklearn_X = to_sklearn_dataset(X)
 
         return sklearn_X, y, nb_features
+
+    def _predict_sklearn(self, X, method):
+        if self.kernel != "gak":
+            sklearn_X, *_ = self._preprocess_sklearn(X)
+            return getattr(self.svm_estimator_, method)(sklearn_X)
+
+        X, _ = self._validate_time_series(X)
+        predict = getattr(self.svm_estimator_, method)
+        n_train = len(self._X_fit)
+        support = self.svm_estimator_.support_
+        use_subset = 0 < len(support) < n_train
+        reference = self._X_fit[support] if use_subset else self._X_fit
+
+        # Account for the dense prediction input and the intermediate kernel
+        # values (Python floats, list references, and normalization arrays).
+        bytes_per_row = 8 * n_train + 64 * len(reference)
+        budget = get_config()["working_memory"] * (2**20)
+        batch_size = max(1, int(budget // bytes_per_row))
+        predictions = []
+        for rows in gen_batches(len(X), batch_size):
+            kernel = _cdist_gak(
+                X[rows],
+                reference,
+                sigma=numpy.sqrt(self.gamma_ / 2.),
+                n_jobs=self.n_jobs,
+                verbose=self.verbose,
+            )
+            if use_subset:
+                # libsvm requires the original number of columns but uses
+                # only columns corresponding to support vectors at inference.
+                sklearn_X = numpy.zeros((len(kernel), n_train))
+                sklearn_X[:, support] = kernel
+            else:
+                sklearn_X = kernel
+            predictions.append(predict(sklearn_X))
+        if len(predictions) == 1:
+            return predictions[0]
+        return numpy.concatenate(predictions, axis=0)
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
@@ -336,8 +379,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
         array of shape=(n_ts, )
             Array of predicted class labels
         """
-        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
-        return self.svm_estimator_.predict(sklearn_X)
+        return self._predict_sklearn(X, "predict")
 
     def decision_function(self, X):
         """Evaluates the decision function for the samples in X.
@@ -354,8 +396,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
             in the model.
             If decision_function_shape='ovr', the shape is (n_samples,
             n_classes)."""
-        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
-        return self.svm_estimator_.decision_function(sklearn_X)
+        return self._predict_sklearn(X, "decision_function")
 
     def predict_log_proba(self, X):
         """Predict class log-probabilities for a given set of time series.
@@ -375,8 +416,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
         array of shape=(n_ts, n_classes),
             Class probability matrix.
         """
-        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
-        return self.svm_estimator_.predict_log_proba(sklearn_X)
+        return self._predict_sklearn(X, "predict_log_proba")
 
     def predict_proba(self, X):
         """Predict class probability for a given set of time series.
@@ -396,8 +436,7 @@ class TimeSeriesSVC(TimeSeriesSVMMixin, ClassifierMixin, BaseEstimator):
         array of shape=(n_ts, n_classes),
             Class probability matrix.
         """
-        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
-        return self.svm_estimator_.predict_proba(sklearn_X)
+        return self._predict_sklearn(X, "predict_proba")
 
 
 class TimeSeriesSVR(TimeSeriesSVMMixin, RegressorMixin, BaseEstimator):
@@ -600,5 +639,4 @@ class TimeSeriesSVR(TimeSeriesSVMMixin, RegressorMixin, BaseEstimator):
         of the target vector provided at training time.
             Predicted targets
         """
-        sklearn_X, *_ = self._preprocess_sklearn(X, fit_time=False)
-        return self.svm_estimator_.predict(sklearn_X)
+        return self._predict_sklearn(X, "predict")
