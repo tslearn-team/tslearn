@@ -636,6 +636,46 @@ def test_embedder_explicit_device():
     assert embeddings.shape == (3, D_MODEL)
 
 
+def _is_usable(device):
+    # Allocating is safer than asking torch: some virtual machines report MPS
+    # as available but can't use it
+    try:
+        torch.zeros(1, device=device)
+        return True
+    except (AssertionError, RuntimeError):
+        return False
+
+
+@pytest.mark.skipif(torch is None, reason="PyTorch not installed")
+def test_embedder_invalid_device():
+    with pytest.raises(RuntimeError, match="not-a-device"):
+        TimeSeriesFoundationEmbedder(
+            _DummyBackbone(), device="not-a-device"
+        ).fit(_dataset(n_ts=3, sz=32, d=1))
+
+
+@pytest.mark.skipif(torch is None, reason="PyTorch not installed")
+@pytest.mark.parametrize("device", ["cpu", "cuda", "mps"])
+def test_device(device):
+    if not _is_usable(device):
+        pytest.skip(f"{device} is not available")
+    X = _dataset(n_ts=4, sz=64, d=1)
+
+    model = _DummyBackbone()
+    pipeline = make_pipeline(
+        TimeSeriesFoundationEmbedder(model, device=device), LinearSVC()
+    )
+    pipeline.fit(X, [0, 1, 0, 1])
+    assert next(model.parameters()).device.type == device
+    assert pipeline.predict(X).shape == (4,)
+
+    forecaster = LinearProbeForecaster(
+        _DummyBackbone(), context_length=32, horizon=2, device=device
+    ).fit(X)
+    assert forecaster.predict(X).shape == (4, 2, 1)
+    assert np.isfinite(forecaster.score(X))
+
+
 @pytest.mark.skipif(torch is None, reason="PyTorch not installed")
 def test_embedder_explicit_input_name():
     X = _dataset(n_ts=3, sz=32, d=1)

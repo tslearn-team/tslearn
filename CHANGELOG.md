@@ -27,6 +27,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+* `TimeSeriesFoundationEmbedder` and `LinearProbeForecaster` now move the model to `device`
+  when it is given. Before, the parameter was ignored. `LinearProbeForecaster` also works
+  with a model on a GPU, instead of raising a `TypeError`. The embeddings returned by
+  `TimeSeriesFoundationEmbedder` are now always on the CPU, so that they can be passed to
+  scikit-learn estimators. ([#913](https://github.com/tslearn-team/tslearn/pull/913))
 
 ## [v0.11.0]
 
