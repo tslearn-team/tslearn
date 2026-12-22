@@ -221,7 +221,7 @@ tqdm==4.70.0
     # via
     #   huggingface-hub
     #   transformers
-transformers==5.15.0
+transformers==5.25.0
     # via chronos-forecasting
 typer==0.27.1
     # via transformers
