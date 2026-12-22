@@ -77,7 +77,7 @@ def mae(
     be = instantiate_backend(res)
 
     if timestamps_weights is not None:
-        timestamps_weights = be.asarray(timestamps_weights)
+        timestamps_weights = be.asarray(timestamps_weights, dtype=res.dtype)
         res = timestamps_weights @ res / timestamps_weights.sum()
     else:
         res = res.mean(axis=0)
@@ -86,7 +86,7 @@ def mae(
         if multioutput == "uniform_average":
             res = res.mean()
     else:
-        multioutput = be.asarray(multioutput)
+        multioutput = be.asarray(multioutput, dtype=res.dtype)
         res = multioutput@res / multioutput.sum()
     return res
 
@@ -148,7 +148,7 @@ def mse(
     be = instantiate_backend(res)
 
     if timestamps_weights is not None:
-        timestamps_weights = be.asarray(timestamps_weights)
+        timestamps_weights = be.asarray(timestamps_weights, dtype=res.dtype)
         res = timestamps_weights @ res / timestamps_weights.sum()
     else:
         res = res.mean(axis=0)
@@ -157,7 +157,7 @@ def mse(
         if multioutput == "uniform_average":
             res = res.mean()
     else:
-        multioutput = be.asarray(multioutput)
+        multioutput = be.asarray(multioutput, dtype=res.dtype)
         res = multioutput@res / multioutput.sum()
     return res
 

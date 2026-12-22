@@ -238,3 +238,27 @@ def test_mase():
     with pytest.warns(RuntimeWarning, match="divide by zero"):
         mase_ = performance.mase(y_pred, y_true, y_train)
     assert mase_ == np.inf
+
+
+@pytest.mark.parametrize(
+    "dtype, scale", [(np.float16, 2**14), (np.int64, 2**61)]
+)
+@pytest.mark.parametrize(
+    "metric, axis, expected",
+    [
+        (performance.mae, "timestamps_weights", 2.7),
+        (performance.mse, "timestamps_weights", 8.5),
+        (performance.mase, "timestamps_weights", 1.9),
+        (performance.mae, "multioutput", 2.6),
+        (performance.mse, "multioutput", 8.0),
+    ],
+)
+def test_large_weight_sums(metric, axis, expected, dtype, scale):
+    # The weights fit in their dtype but their sum does not.
+    weights = np.array([2 * scale, 3 * scale], dtype=dtype)
+    y_true = np.zeros((1, 2, 2))
+    y_pred = [[[1, 2], [3, 4]]]
+    kwargs = {axis: weights}
+    if metric is performance.mase:
+        kwargs["train_data"] = [[[0, 0], [1, 2]]]
+    np.testing.assert_allclose(metric(y_true, y_pred, **kwargs), expected)
