@@ -86,8 +86,12 @@ def _loss(X, intercept, ar_coeffs, ma_coeffs):
                     residuals[i, :-1] = residuals[i, 1:]
                     residuals[i, -1] = current_err[i]
 
-    variance = sse / (n_valid_samples - n_ts * start)
-    n_loglikelihood = n_valid_samples * (np.log(2 * np.pi) + np.log(variance) + 1) / 2
+    # The residuals of all n_features_in components share one variance, so the
+    # sum of squared errors is spread over n_features_in values per timestamp.
+    variance = sse / ((n_valid_samples - n_ts * start) * n_features_in)
+    n_loglikelihood = (
+        n_valid_samples * n_features_in * (np.log(2 * np.pi) + np.log(variance) + 1) / 2
+    )
     return n_loglikelihood, residuals
 
 
@@ -762,9 +766,15 @@ class AutoVARIMA(TimeSeriesMixin, BaseEstimator):
                     warnings.warn(f"Model {model} skipped: {e}")
                     continue
 
-                model_aic = 2 * (
-                    model.p + model.q + (2 if model.with_constant else 1) - model.lle_
+                # Each AR or MA lag has n_features**2 coefficients, the intercept
+                # has n_features, and the residual variance adds one parameter.
+                n_features = model.n_features_in_
+                n_params = (
+                    n_features**2 * (model.p + model.q)
+                    + (n_features if model.with_constant else 0)
+                    + 1
                 )
+                model_aic = 2 * (n_params - model.lle_)
                 if self.verbose:
                     print(f"Computed AIC: {model_aic}.")
                 if model_aic < minimal_aic:
