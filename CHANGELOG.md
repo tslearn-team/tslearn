@@ -31,7 +31,7 @@ Changelogs for this project are recorded in this file since v0.2.0.
   when it is given. Before, the parameter was ignored. `LinearProbeForecaster` also works
   with a model on a GPU, instead of raising a `TypeError`. The embeddings returned by
   `TimeSeriesFoundationEmbedder` are now always on the CPU, so that they can be passed to
-  scikit-learn estimators. (#TBD)
+  scikit-learn estimators. ([#913](https://github.com/tslearn-team/tslearn/pull/913))
 
 ## [v0.11.0]
 
