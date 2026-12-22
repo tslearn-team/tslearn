@@ -636,20 +636,14 @@ def test_embedder_explicit_device():
     assert embeddings.shape == (3, D_MODEL)
 
 
-def _accelerator():
-    """Name of a usable accelerator, or None."""
-    if torch is None:
-        return None
-    if torch.cuda.is_available():
-        return "cuda"
-    if torch.backends.mps.is_available():
-        try:
-            # Some virtual machines report MPS but can't allocate memory on it
-            torch.zeros(1, device="mps")
-            return "mps"
-        except RuntimeError:
-            pass
-    return None
+def _is_usable(device):
+    # Allocating is safer than asking torch: some virtual machines report MPS
+    # as available but can't use it
+    try:
+        torch.zeros(1, device=device)
+        return True
+    except (AssertionError, RuntimeError):
+        return False
 
 
 @pytest.mark.skipif(torch is None, reason="PyTorch not installed")
@@ -660,9 +654,11 @@ def test_embedder_invalid_device():
         ).fit(_dataset(n_ts=3, sz=32, d=1))
 
 
-@pytest.mark.skipif(_accelerator() is None, reason="No accelerator available")
-def test_device_on_accelerator():
-    device = _accelerator()
+@pytest.mark.skipif(torch is None, reason="PyTorch not installed")
+@pytest.mark.parametrize("device", ["cpu", "cuda", "mps"])
+def test_device(device):
+    if not _is_usable(device):
+        pytest.skip(f"{device} is not available")
     X = _dataset(n_ts=4, sz=64, d=1)
 
     model = _DummyBackbone()
