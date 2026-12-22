@@ -53,11 +53,19 @@ class TimeSeriesMLPClassifier(TimeSeriesMixin, MLPClassifier):
         """
         X_ = check_array(X, force_all_finite=True, allow_nd=True)
         X_ = to_time_series_dataset(X_)
-        self._X_fit_dims = X_.shape
+        X_dims = X_.shape
         X_ = X_.reshape((X_.shape[0], -1))
-        estimator = super().fit(X_, y)
-        self.n_features_in_ = self._X_fit_dims[-1]
-        return estimator
+        if hasattr(self, "_X_fit_dims"):
+            # With warm_start, sklearn compares the flattened length of X to
+            # the one seen in the previous fit
+            _, sz, d = self._X_fit_dims
+            with self._patch_attribute("n_features_in_", sz * d):
+                super().fit(X_, y)
+        else:
+            super().fit(X_, y)
+        self._X_fit_dims = X_dims
+        self.n_features_in_ = X_dims[-1]
+        return self
 
     def partial_fit(self, X, y, *args, **kwargs):
         """Update the model with a single iteration over the given data.
@@ -173,11 +181,19 @@ class TimeSeriesMLPRegressor(TimeSeriesMixin, MLPRegressor):
         """
         X_ = check_array(X, force_all_finite=True, allow_nd=True)
         X_ = to_time_series_dataset(X_)
-        self._X_fit_dims = X_.shape
+        X_dims = X_.shape
         X_ = X_.reshape((X_.shape[0], -1))
-        estimator = super(TimeSeriesMLPRegressor, self).fit(X_, y)
-        self.n_features_in_ = self._X_fit_dims[-1]
-        return estimator
+        if hasattr(self, "_X_fit_dims"):
+            # With warm_start, sklearn compares the flattened length of X to
+            # the one seen in the previous fit
+            _, sz, d = self._X_fit_dims
+            with self._patch_attribute("n_features_in_", sz * d):
+                super().fit(X_, y)
+        else:
+            super().fit(X_, y)
+        self._X_fit_dims = X_dims
+        self.n_features_in_ = X_dims[-1]
+        return self
 
     def partial_fit(self, X, y, *args, **kwargs):
         """Update the model with a single iteration over the given data.
