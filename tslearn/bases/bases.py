@@ -113,6 +113,8 @@ class BaseModelPackage(object):
         elif output == 'hdf5':
             d['hyper_params'] = \
                 BaseModelPackage._none_to_str(d['hyper_params'])
+            d['model_params'] = \
+                BaseModelPackage._none_to_str(d['model_params'])
 
         if hyper_parameters_only:
             del d["model_params"]
@@ -232,10 +234,10 @@ class BaseModelPackage(object):
         model = hdftools.load_dict(path, 'data')
         model = cls._byte2string(model)
 
-        for k in model['hyper_params'].keys():
-            if isinstance(model['hyper_params'][k], str):
-                if model['hyper_params'][k] == 'None':
-                    model['hyper_params'][k] = None
+        for params in (model['hyper_params'], model['model_params']):
+            for k in params.keys():
+                if isinstance(params[k], str) and params[k] == 'None':
+                    params[k] = None
 
         return cls._organize_model(cls, model)
 

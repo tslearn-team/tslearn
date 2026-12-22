@@ -144,6 +144,18 @@ def test_serialize_global_alignment_kernel_kmeans(kernel_params):
     _check_params_predict(gak_km, X, ['predict'])
 
 
+@pytest.mark.parametrize("kernel", ["rbf", "linear"])
+def test_serialize_kernel_kmeans_other_kernels(kernel):
+    # sigma_gak_ is None for kernels other than "gak"
+    rng = numpy.random.RandomState(0)
+    X = rng.randn(15, 10, 3)
+
+    km = KernelKMeans(n_clusters=3, kernel=kernel, max_iter=5,
+                      random_state=0).fit(X)
+
+    _check_params_predict(km, X, ['predict'])
+
+
 def test_serialize_timeserieskmeans():
     n, sz, d = 15, 10, 3
     rng = numpy.random.RandomState(0)
