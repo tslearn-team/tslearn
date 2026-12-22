@@ -27,6 +27,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+* `TimeSeriesMLPClassifier` and `TimeSeriesMLPRegressor` with `warm_start=True` can be fitted a
+  second time. Before, the second call to `fit` raised a `ValueError` about the number of features. (#TBD)
 
 ## [v0.11.0]
 
