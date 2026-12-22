@@ -235,6 +235,9 @@ class TimeSeriesFoundationEmbedder(TimeSeriesMixin, TransformerMixin, BaseEstima
           Extra keyword arguments passed to every ``forward`` call.
         batch_size : int (default: 32)
           Number of series embedded at once.
+        device : str, torch.device or None (default: None)
+          Device on which inference is run. If given, the model is moved to it.
+          If None, the model is left where it is.
         verbose : int (default: 0)
           When positive, prints progress information.
 
@@ -460,12 +463,17 @@ class TimeSeriesFoundationEmbedder(TimeSeriesMixin, TransformerMixin, BaseEstima
         """
         n_ts, sz, d = X.shape
         flat = _layout_to_model_input(X, self.input_layout)
+        if self.device is not None:
+            self.model.to(self.device)
 
         embeddings = []
         for start in range(0, flat.shape[0], self.batch_size):
             batch = flat[start : start + self.batch_size].to(self._device)
             hidden_states = self._forward_hidden_states(batch)
-            embeddings.append(self._pool(hidden_states).to(torch.float32))
+            # On the CPU, so that a scikit-learn estimator can use them
+            embeddings.append(
+                self._pool(hidden_states).to(torch.float32).cpu()
+            )
             if self.verbose:
                 print(
                     f"Embedded {min(start + self.batch_size, flat.shape[0])}"
