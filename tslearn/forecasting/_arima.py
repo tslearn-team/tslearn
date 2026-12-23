@@ -603,14 +603,14 @@ class AutoVARIMA(TimeSeriesMixin, BaseEstimator):
         # Check stationarity for each feature of each TS
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", category=InterpolationWarning)
-            return all(
-                kpss(x[: self._ts_sizes[i] - self._seasonal_period- d], regression="c")[
-                    1
-                ]
-                > 0.05
-                for k in range(X.shape[-1])
-                for i, x in enumerate(X[:, :, k])
-            )
+            for k in range(X.shape[-1]):
+                for i, x in enumerate(X[:, :, k]):
+                    x = x[: self._ts_sizes[i] - self._seasonal_period - d]
+                    if x.size > 1 and np.all(x == x[0]):
+                        continue
+                    if not kpss(x, regression="c")[1] > 0.05:
+                        return False
+            return True
 
     def _determine_d(self, X):
         # Apply naïve seasonality first
