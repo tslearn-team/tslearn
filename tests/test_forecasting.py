@@ -433,3 +433,45 @@ def test_scaled_forecaster_rejects_scaler_without_inverse_transform():
             VARIMA(1, 0, 0),
             scaler=TimeSeriesResampler(sz=20)
         ).fit(data)
+
+
+@pytest.mark.parametrize("seasonal_period", [None, 4])
+def test_autovarima_stationary_constant_channel(seasonal_period):
+    rng = np.random.RandomState(0)
+    observations = rng.normal(size=(2, 100, 2))
+    observations[:, :, 0] = 3.5
+    observations[0, 80:] = np.nan
+
+    model = AutoVARIMA(
+        max_p=0, max_q=0, max_d=0,
+        default_d_for_non_stationarity=None,
+        seasonal_period=seasonal_period,
+    ).fit(observations)
+    assert model.best_estimator_.d == 0
+    predicted = model.predict(n=3)
+    assert np.isfinite(predicted).all()
+    np.testing.assert_allclose(predicted[:, :, 0], 3.5)
+
+
+def test_autovarima_constant_series():
+    observations = np.full((1, 40, 1), 2.5)
+    model = AutoVARIMA(
+        max_p=0, max_q=0, max_d=0,
+        default_d_for_non_stationarity=None,
+    ).fit(observations)
+
+    assert model.best_estimator_.d == 0
+    np.testing.assert_allclose(model.predict(n=3), 2.5)
+
+
+def test_autovarima_nonstationary_with_constant_channel():
+    t = np.arange(40, dtype=float)
+    observations = np.stack([np.full_like(t, 3.5), t], axis=-1)[None]
+    model = AutoVARIMA(
+        max_p=0, max_q=0, max_d=1,
+        default_d_for_non_stationarity=None,
+    ).fit(observations)
+
+    assert model.best_estimator_.d == 1
+    expected = np.array([[[3.5, 40], [3.5, 41], [3.5, 42]]])
+    np.testing.assert_allclose(model.predict(n=3), expected)
