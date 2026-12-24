@@ -12,6 +12,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `MatrixProfile` now uses `scale` with the `"stump"` and `"gpu_stump"` implementations.
+  Before, `scale=False` still returned the z-normalized matrix profile. ([#916](https://github.com/tslearn-team/tslearn/issues/916))
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
