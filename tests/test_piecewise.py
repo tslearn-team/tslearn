@@ -33,6 +33,21 @@ def test_paa():
                                paa_est.distance_paa(paa_repr[0], paa_repr[1]))
 
 
+def test_distance_paa_univariate_flat_inputs():
+    # Both series are constant within each segment, so PAA is lossless.
+    X = np.array([[10., 10., 20., 20., 20.],
+                  [16., 16., 25., 25., 25.]])[:, :, None]
+    paa = PiecewiseAggregateApproximation(n_segments=2)
+    a, b = paa.fit_transform(X)
+    expected = np.linalg.norm(X[0] - X[1])
+
+    np.testing.assert_allclose(
+        paa.distance_paa(a.ravel(), b.ravel()), expected
+    )
+    np.testing.assert_allclose(paa.distance_paa(a, b.ravel()), expected)
+    np.testing.assert_allclose(paa.distance_paa(a.ravel(), a), 0.)
+
+
 def test_paa_length_not_multiple_of_n_segments():
     # 19 time steps in 10 segments: segments of 1 or 2 steps that cover the
     # whole series

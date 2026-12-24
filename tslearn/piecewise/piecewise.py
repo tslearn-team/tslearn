@@ -192,9 +192,9 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
 
         Parameters
         ----------
-        paa1 : array-like
+        paa1 : array-like of shape (n_segments, d) or (n_segments,)
             PAA representation of a time series
-        paa2 : array-like
+        paa2 : array-like of shape (n_segments, d) or (n_segments,)
             PAA representation of another time series
 
         Returns
@@ -208,6 +208,13 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
            datamining applications. SIGKDD 2000, pp. 285--289.
         """
         check_is_fitted(self)
+        # Keep the segment axis aligned with the weights for flat inputs.
+        paa1 = numpy.asarray(paa1)
+        paa2 = numpy.asarray(paa2)
+        if paa1.ndim == 1:
+            paa1 = paa1[:, None]
+        if paa2.ndim == 1:
+            paa2 = paa2[:, None]
         sizes = numpy.diff(_segment_bounds(self._X_fit_dims_[1], self.n_segments))
         return numpy.sqrt(numpy.sum(sizes[:, None] * (paa1 - paa2) ** 2))
 
