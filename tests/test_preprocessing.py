@@ -77,6 +77,30 @@ def test_mean_variance_inverse_nonzero_mu():
     np.testing.assert_array_almost_equal(estimator.inverse_transform(transformed), X)
 
 
+@pytest.mark.parametrize("value, sz", [(0.1, 3), (0.1, 50), (0.3, 10), (21.7, 10)])
+def test_mean_variance_constant_series(value, sz):
+    # The computed mean of these series is not exactly `value`
+    X = np.full((1, sz, 1), value)
+    X_padded = np.concatenate([X, np.full((1, 2, 1), np.nan)], axis=1)
+    estimator = TimeSeriesScalerMeanVariance(mu=2.)
+    np.testing.assert_allclose(estimator.fit_transform(X), np.full((1, sz, 1), 2.))
+    np.testing.assert_allclose(
+        estimator.fit_transform(X_padded)[:, :sz],
+        np.full((1, sz, 1), 2.)
+    )
+
+
+def test_mean_variance_constant_feature():
+    X = random_walks(4, 25, 2, random_state=0)
+    X[..., 1] = 0.1
+    query = X[:1].copy()
+    query[..., 1] = 0.2
+    estimator = TimeSeriesScalerMeanVariance(per_timeseries=False).fit(X)
+    transformed = estimator.transform(query)
+    np.testing.assert_allclose(transformed[..., 1], 0.1)
+    np.testing.assert_allclose(estimator.inverse_transform(transformed), query)
+
+
 def test_min_max_scaler_constant_inverse():
     X = np.array([[[3., 1.], [3., 2.]], [[3., 3.], [3., 4.]]])
     query = np.array([[[4., 2.], [1., 5.]]])

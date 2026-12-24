@@ -380,6 +380,8 @@ class TimeSeriesScalerMeanVariance(TimeSeriesMixin, TransformerMixin, BaseEstima
     Notes
     -----
         NaNs within a time series are ignored when calculating mu and std.
+        Constant data uses a unit standard deviation for scaling, and is
+        therefore only shifted.
 
     Examples
     --------
@@ -445,7 +447,11 @@ class TimeSeriesScalerMeanVariance(TimeSeriesMixin, TransformerMixin, BaseEstima
 
         mean_ = numpy.nanmean(X, axis=axis, keepdims=True)
         std_ = numpy.nanstd(X, axis=axis, keepdims=True)
-        std_[std_ == 0.] = 1.
+        # Because of rounding errors in the mean, the standard deviation of
+        # constant data can be tiny instead of 0
+        constant = (numpy.nanmin(X, axis=axis, keepdims=True)
+                    == numpy.nanmax(X, axis=axis, keepdims=True))
+        std_[constant | (std_ == 0.)] = 1.
 
         return mean_, std_
 

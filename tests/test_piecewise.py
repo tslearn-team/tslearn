@@ -168,6 +168,17 @@ def test_sax_scale():
                                          sax._scale(X).reshape((-1, d)).std())
 
 
+def test_sax_scale_constant_feature():
+    X = np.random.RandomState(0).randn(4, 25, 2)
+    X[..., 1] = 0.1
+
+    sax = SymbolicAggregateApproximation(n_segments=1,
+                                         alphabet_size_avg=5,
+                                         scale=True)
+    # Once centered, a constant feature falls in the middle bin
+    np.testing.assert_array_equal(sax.fit_transform(X)[..., 1], 2)
+
+
 @pytest.mark.parametrize(
     "model_class",
     [PiecewiseAggregateApproximation,
