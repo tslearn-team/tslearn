@@ -344,7 +344,11 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
             reshaped_X = X.reshape((-1, d))
             self.mu_ = numpy.nanmean(reshaped_X, axis=0)
             self.std_ = numpy.nanstd(reshaped_X, axis=0)
-            self.std_[self.std_ == 0.] = 1.
+            # Because of rounding errors in the mean, the standard deviation of
+            # a constant feature can be tiny instead of 0
+            constant = (numpy.nanmin(reshaped_X, axis=0)
+                        == numpy.nanmax(reshaped_X, axis=0))
+            self.std_[constant | (self.std_ == 0.)] = 1.
 
         return super()._fit(X, y)
 

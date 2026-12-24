@@ -23,6 +23,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
   order than the patches, so on multivariate time series `transform`, `locate`, `predict`
   and the training loss used a value that is not the distance to `shapelets_`. ([#874](https://github.com/tslearn-team/tslearn/issues/874))
   Univariate models are unchanged. Multivariate models fitted before this fix should be refitted.
+* `TimeSeriesScalerMeanVariance`, and `SymbolicAggregateApproximation` and `OneD_SymbolicAggregateApproximation`
+  with `scale=True`, now always give constant data a unit standard deviation. Before, rounding errors
+  could make the standard deviation tiny instead of 0: a constant series was then scaled to -1 or 1 instead of 0,
+  and with `per_timeseries=False` new values of a feature that was constant at fit time became huge.
 * `KShape.fit` now accepts integer arrays as initial cluster centers. Previously,
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
