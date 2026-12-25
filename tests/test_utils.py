@@ -119,3 +119,21 @@ def test_check_equal_size():
     assert tslearn.utils.check_equal_size([])
     assert tslearn.utils.check_equal_size([[0], [0]])
     assert not tslearn.utils.check_equal_size([[0], [0, 0]])
+
+
+@pytest.mark.parametrize("content", [
+    "1 2 3\n4 5 6\n\n",
+    "1 2 3\n\n4 5 6\n",
+    "1 2 3\n4 5 6\n  \n",
+])
+def test_load_time_series_txt_blank_lines(tmp_path, content):
+    path = tmp_path / "dataset.txt"
+    path.write_text(content)
+    assert_allclose(
+        tslearn.utils.load_time_series_txt(path),
+        [[[1], [2], [3]], [[4], [5], [6]]]
+    )
+
+
+def test_str_to_time_series_whitespace_dimension():
+    assert tslearn.utils.str_to_time_series("\n").size == 0

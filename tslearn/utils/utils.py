@@ -354,7 +354,8 @@ def str_to_time_series(ts_str):
     time_series_to_str : Transform a time series into a string
     """
     dimensions = ts_str.split("|")
-    ts = [numpy.fromstring(dim_str, sep=" ") for dim_str in dimensions]
+    # numpy.fromstring returns [-1.] for a string made of whitespace only
+    ts = [numpy.fromstring(dim_str.strip(), sep=" ") for dim_str in dimensions]
     return to_time_series(numpy.transpose(ts))
 
 
@@ -415,7 +416,7 @@ def load_time_series_txt(fname):
     """
     with open(fname, "r") as f:
         return to_time_series_dataset(
-            [str_to_time_series(row) for row in f.readlines()]
+            [str_to_time_series(row) for row in f if row.strip()]
         )
 
 
