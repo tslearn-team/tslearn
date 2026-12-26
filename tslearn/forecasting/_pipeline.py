@@ -135,7 +135,8 @@ class ScaledForecastingPipeline(TimeSeriesMixin, BaseEstimator):
         self.scalers_ = self._fit_scalers(X)
         X_scaled = self._transform(self.scalers_, X)
 
-        self.forecaster_ = self.forecaster
+        # as for the scaler, the estimator passed by the user is left unfitted
+        self.forecaster_ = clone(self.forecaster)
         self.forecaster_.fit(X_scaled)
         return self
 
