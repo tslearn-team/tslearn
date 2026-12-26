@@ -315,6 +315,8 @@ class ZeroShotForecaster(_BaseFoundationForecaster):
     -----
         Unlike :class:`~tslearn.forecasting.VARIMA`, this estimator holds no
         state about the fitted data, so :meth:`predict` requires ``X``.
+        Wrapped PyTorch modules are put in evaluation mode when predicting,
+        so training-only behavior does not affect zero-shot forecasts.
 
     See Also
     --------
@@ -483,6 +485,9 @@ class ZeroShotForecaster(_BaseFoundationForecaster):
         n_ts, sz, d = X.shape
         context = _layout_to_model_input(X, self.input_layout)
         call = self._resolve_predict_fn()
+
+        if isinstance(self.model, torch.nn.Module):
+            self.model.eval()
 
         if self.input_layout == "univariate":
             forecast = _unwrap_forecast(self._call_univariate(call, context, n))
