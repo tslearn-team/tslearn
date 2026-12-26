@@ -433,6 +433,31 @@ def test_kshape_unnormalized_input():
     np.testing.assert_array_equal(ks.labels_, ks_norm.labels_)
 
 
+def test_kshape_transform():
+    rng = np.random.RandomState(0)
+    X = rng.randn(12, 10, 1)
+    model = KShape(n_clusters=2, random_state=0)
+    train_dists = model.fit_transform(X)
+    np.testing.assert_array_equal(train_dists.argmin(axis=1), model.labels_)
+
+    # Check every distance, including the ones predict discards.
+    query = 3 * rng.randn(3, 10, 1) + 5
+    distances = model.transform(query)
+    expected = np.empty((len(query), model.n_clusters))
+    for i, series in enumerate(query[:, :, 0]):
+        series = (series - series.mean()) / series.std()
+        for j, center in enumerate(model.cluster_centers_[:, :, 0]):
+            cc = np.correlate(series, center, mode="full")
+            scale = np.linalg.norm(series) * np.linalg.norm(center)
+            expected[i, j] = 1 - cc.max() / scale
+
+    np.testing.assert_allclose(distances, expected)
+    labels = model.predict(query)
+    np.testing.assert_array_equal(distances.argmin(axis=1), labels)
+    with pytest.raises(ValueError, match="Dimensions"):
+        model.transform(query[:, :-1])
+
+
 def test_kshape_multivariate_centroid_sign():
     # When channel 0 opposes the remaining channels, sign selection in
     # _shape_extraction must compare each eigenvector against its own channel

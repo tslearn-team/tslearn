@@ -10,6 +10,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
+### Added
+
+* `KShape.transform` and `KShape.fit_transform` return the distance from each
+  time series to every cluster center. ([#347](https://github.com/tslearn-team/tslearn/issues/347))
+
 ### Fixed
 
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
