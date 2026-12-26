@@ -315,8 +315,10 @@ class ZeroShotForecaster(_BaseFoundationForecaster):
     -----
         Unlike :class:`~tslearn.forecasting.VARIMA`, this estimator holds no
         state about the fitted data, so :meth:`predict` requires ``X``.
-        Wrapped PyTorch modules are put in evaluation mode when predicting,
-        so training-only behavior does not affect zero-shot forecasts.
+        Wrapped PyTorch modules are temporarily put in evaluation mode when
+        predicting, so training-only behavior does not affect zero-shot
+        forecasts. The previous training mode of each module is restored
+        afterward, including if prediction raises an exception.
 
     See Also
     --------
@@ -486,35 +488,46 @@ class ZeroShotForecaster(_BaseFoundationForecaster):
         context = _layout_to_model_input(X, self.input_layout)
         call = self._resolve_predict_fn()
 
-        if isinstance(self.model, torch.nn.Module):
-            self.model.eval()
-
-        if self.input_layout == "univariate":
-            forecast = _unwrap_forecast(self._call_univariate(call, context, n))
-            forecast = _reduce_to_point_forecast(
-                forecast, n_ts * d, n, self.quantile, self.horizon_axis
-            )
-            # (n_ts * d, n) -> (n_ts, n, d)
-            return np.swapaxes(forecast.reshape(n_ts, d, n), 1, 2)
-
-        forecast = np.asarray(
-            _unwrap_forecast(call(context, n)), dtype=np.float64
+        training_modes = (
+            [(module, module.training) for module in self.model.modules()]
+            if isinstance(self.model, torch.nn.Module)
+            else []
         )
-        if forecast.shape[:1] != (n_ts,):
-            raise ValueError(
-                f"The model returned forecasts for {forecast.shape[0]} series "
-                f"while {n_ts} were provided."
+        try:
+            if training_modes:
+                self.model.eval()
+
+            if self.input_layout == "univariate":
+                forecast = _unwrap_forecast(self._call_univariate(call, context, n))
+                forecast = _reduce_to_point_forecast(
+                    forecast, n_ts * d, n, self.quantile, self.horizon_axis
+                )
+                # (n_ts * d, n) -> (n_ts, n, d)
+                return np.swapaxes(forecast.reshape(n_ts, d, n), 1, 2)
+
+            forecast = np.asarray(
+                _unwrap_forecast(call(context, n)), dtype=np.float64
             )
-        if self.input_layout == "channels_first":
-            forecast = np.swapaxes(forecast, 1, 2)
-        if forecast.ndim != 3 or forecast.shape[2] != d:
-            raise ValueError(
-                f"Expected forecasts of shape (n_ts, n, d) = ({n_ts}, {n}, {d}) "
-                f"with input_layout='{self.input_layout}', got shape "
-                f"{forecast.shape}. Pass an explicit `predict_fn` to control "
-                "how the model is called."
-            )
-        return forecast[:, :n]
+            if forecast.shape[:1] != (n_ts,):
+                raise ValueError(
+                    f"The model returned forecasts for {forecast.shape[0]} series "
+                    f"while {n_ts} were provided."
+                )
+            if self.input_layout == "channels_first":
+                forecast = np.swapaxes(forecast, 1, 2)
+            if forecast.ndim != 3 or forecast.shape[2] != d:
+                raise ValueError(
+                    f"Expected forecasts of shape (n_ts, n, d) = ({n_ts}, {n}, {d}) "
+                    f"with input_layout='{self.input_layout}', got shape "
+                    f"{forecast.shape}. Pass an explicit `predict_fn` to control "
+                    "how the model is called."
+                )
+            return forecast[:, :n]
+        finally:
+            # Calling train() on the root would overwrite any mixed modes
+            # (e.g., an eval-mode BatchNorm layer in a training model).
+            for module, training in training_modes:
+                module.training = training
 
 
 class LinearProbeForecaster(_BaseFoundationForecaster):
