@@ -31,7 +31,13 @@ sz = X_train.shape[1]
 # kShape clustering, KShape z-normalizes the time series itself
 init=numpy.array([X_train[44], X_train[47], X_train[0]])
 ks = KShape(n_clusters=3, verbose=True, init=init)
-y_pred = ks.fit_predict(X_train)
+distances = ks.fit_transform(X_train)
+y_pred = distances.argmin(axis=1)
+
+# Sort a row to find alternative assignments for one series, or a column
+# to find the series that best represent one center.
+print("Closest two centers to series 0:", distances[0].argsort()[:2])
+print("Closest three series to center 0:", distances[:, 0].argsort()[:3])
 
 plt.figure()
 for yi in range(3):

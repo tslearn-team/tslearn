@@ -1,4 +1,4 @@
-from sklearn.base import ClusterMixin, BaseEstimator
+from sklearn.base import ClusterMixin, TransformerMixin, BaseEstimator
 
 from sklearn.utils import check_random_state
 import numpy
@@ -17,6 +17,7 @@ __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
 
 
 class KShape(TimeSeriesCentroidBasedClusteringMixin,
+             TransformerMixin,
              ClusterMixin,
              BaseEstimator,
              BaseModelPackage):
@@ -62,7 +63,7 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
 
     Attributes
     ----------
-    cluster_centers_ : numpy.ndarray of shape (sz, d).
+    cluster_centers_ : numpy.ndarray of shape (n_clusters, sz, d).
         Centroids
 
     labels_ : numpy.ndarray of integers with shape (n_ts, ).
@@ -78,8 +79,7 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
     -----
         This method requires a dataset of equal-sized time series.
 
-        Time series are z-normalized before clustering, in both ``fit`` and
-        ``predict``.
+        Time series are z-normalized in ``fit``, ``predict`` and ``transform``.
 
     Examples
     --------
@@ -288,10 +288,38 @@ class KShape(TimeSeriesCentroidBasedClusteringMixin,
         labels : array of shape=(n_ts, )
             Index of the cluster each sample belongs to.
         """
+        return self.transform(X).argmin(axis=1)
+
+    def transform(self, X):
+        """Compute the shape-based distance to each fitted cluster center.
+
+        Parameters
+        ----------
+        X : array-like of shape=(n_ts, sz, d)
+            Time series with the same length and number of features as the
+            fitted cluster centers.
+
+        Returns
+        -------
+        distances : array of shape=(n_ts, n_clusters)
+            Entry ``[i, j]`` is one minus the maximum normalized
+            cross-correlation between series ``i`` and center ``j``.
+
+        Examples
+        --------
+        >>> from tslearn.generators import random_walks
+        >>> X = random_walks(n_ts=12, sz=16, d=1, random_state=0)
+        >>> ks = KShape(n_clusters=3, random_state=0).fit(X[:8])
+        >>> distances = ks.transform(X[8:])
+        >>> distances.shape
+        (4, 3)
+        >>> nearest_two = distances.argsort(axis=1)[:, :2]
+        >>> numpy.array_equal(nearest_two[:, 0], ks.predict(X[8:]))
+        True
+        """
         X = check_array(X, allow_nd=True)
         check_is_fitted(self)
 
         X_ = check_dims(X, X_fit_dims=self.cluster_centers_.shape)
         X_ = TimeSeriesScalerMeanVariance(mu=0., std=1.).fit_transform(X_)
-        dists = self._cross_dists(X_, norms=numpy.linalg.norm(X_, axis=(1, 2)))
-        return dists.argmin(axis=1)
+        return self._cross_dists(X_, norms=numpy.linalg.norm(X_, axis=(1, 2)))

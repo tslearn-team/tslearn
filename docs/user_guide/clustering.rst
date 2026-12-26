@@ -99,7 +99,19 @@ This is because Global Alignment Kernel is not invariant to time shifts, as
 demonstrated in [3]_ for the closely related soft-DTW [4]_.
 
 
-.. minigallery:: tslearn.clustering.TimeSeriesKMeans tslearn.clustering.KernelKMeans
+Finding the closest shapes with k-Shape
+----------------------------------------
+
+:class:`~tslearn.clustering.KShape` compares equal-length time series using
+normalized cross-correlation [5]_. To see how close a series is to its
+second-best match, use :meth:`~tslearn.clustering.KShape.transform`.
+Each row gives the distances from one series to all cluster centers.
+Sorting a row ranks the centers for that series, while sorting a column
+ranks the series for that center. See the
+:ref:`k-Shape example <sphx_glr_auto_examples_clustering_plot_kshape.py>`.
+
+
+.. minigallery:: tslearn.clustering.TimeSeriesKMeans tslearn.clustering.KernelKMeans tslearn.clustering.KShape
     :add-heading: Examples Using Clustering Estimators
     :heading-level: -
 
@@ -122,3 +134,8 @@ References
 
 .. [4] M. Cuturi, M. Blondel "Soft-DTW: a Differentiable Loss Function for
        Time-Series," ICML 2017.
+
+.. [5] J. Paparrizos and L. Gravano.
+       `k-Shape: Efficient and Accurate Clustering of Time Series
+       <https://www.paparrizos.org/papers/PaparrizosSIGMOD15.pdf>`_,
+       SIGMOD 2015.
