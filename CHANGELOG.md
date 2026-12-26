@@ -12,6 +12,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `LearningShapelets` with `n_shapelets_per_size=None` now raises a `ValueError` in
+  `predict`, `predict_proba`, `transform` and `locate` when a series is shorter than the
+  longest shapelet, as it already did when the shapelet sizes were passed. Before, the
+  features of such a series depended on the other series in the same call. ([#925](https://github.com/tslearn-team/tslearn/issues/925))
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
