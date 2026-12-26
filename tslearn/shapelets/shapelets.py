@@ -683,8 +683,14 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
         """
         self._min_sz_fit = min(_ts_size(Xi) for Xi in X)
 
-        if self.n_shapelets_per_size is not None:
-            max_sz_shp = max(self.n_shapelets_per_size.keys())
+        # Once fitted, the sizes are known even if they were not passed
+        if hasattr(self, '_X_fit_dims'):
+            n_shapelets_per_size = self.n_shapelets_per_size_
+        else:
+            n_shapelets_per_size = self.n_shapelets_per_size
+
+        if n_shapelets_per_size is not None:
+            max_sz_shp = max(n_shapelets_per_size.keys())
             if max_sz_shp > self._min_sz_fit:
                 raise ValueError("Sizes in X do not match maximum "
                                  "shapelet size: there is at least one "

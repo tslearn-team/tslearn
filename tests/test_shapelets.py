@@ -269,3 +269,18 @@ def test_refit_series_length(first_length, second_length):
         with pytest.raises(ValueError, match="maximum allowed size"):
             method(too_long)
 
+
+def test_series_shorter_than_default_shapelets():
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+    X = np.random.RandomState(0).randn(4, 20, 1)
+    y = [0, 1, 0, 1]
+    clf = shapelets.LearningShapelets(max_iter=1, random_state=0).fit(X, y)
+    longest = max(clf.n_shapelets_per_size_)
+
+    too_short = to_time_series_dataset([X[0, :longest - 1], X[1]])
+    for method in (clf.transform, clf.locate, clf.predict, clf.predict_proba):
+        with pytest.raises(ValueError, match="shorter than one of the"):
+            method(too_short)
+
+    long_enough = to_time_series_dataset([X[0, :longest], X[1]])
+    assert clf.transform(long_enough).shape[0] == 2
