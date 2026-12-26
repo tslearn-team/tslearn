@@ -12,6 +12,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `ScaledForecastingPipeline` now fits a clone of `forecaster`. Before, it fitted the given
+  object, so pipelines built around the same forecaster shared one model and an earlier one
+  returned other forecasts after a later one was fitted.
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))

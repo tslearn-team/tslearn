@@ -433,3 +433,16 @@ def test_scaled_forecaster_rejects_scaler_without_inverse_transform():
             VARIMA(1, 0, 0),
             scaler=TimeSeriesResampler(sz=20)
         ).fit(data)
+
+
+def test_scaled_forecaster_leaves_the_given_forecaster_unfitted():
+    first = random_walks(n_ts=2, sz=30, random_state=0)
+    second = random_walks(n_ts=3, sz=30, random_state=1)
+    forecaster = VARIMA(1, 0, 0)
+
+    pipeline = ScaledForecastingPipeline(forecaster).fit(first)
+    expected = pipeline.predict(n=3)
+    ScaledForecastingPipeline(forecaster).fit(second)
+
+    np.testing.assert_allclose(pipeline.predict(n=3), expected)
+    assert not hasattr(forecaster, "n_ts_")
