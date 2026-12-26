@@ -719,6 +719,108 @@ def test_zero_shot_forecaster():
 
 
 @pytest.mark.skipif(torch is None, reason="PyTorch not installed")
+@pytest.mark.parametrize(
+    "input_layout", ["univariate", "channels_last", "channels_first"]
+)
+@pytest.mark.parametrize("custom_predict", [False, True])
+@pytest.mark.parametrize(
+    "training,norm_training,next_training,next_norm_training",
+    [
+        (True, True, False, False),
+        (False, False, False, False),
+        (False, False, True, True),
+        (True, False, False, True),
+        (False, True, True, False),
+    ],
+)
+def test_zero_shot_forecaster_uses_eval_mode(
+    input_layout, custom_predict, training, norm_training,
+    next_training, next_norm_training,
+):
+    class BatchNormModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.norm = torch.nn.BatchNorm1d(1)
+
+        def predict(self, inputs, prediction_length):
+            # Normalize each series' last observation.
+            assert not self.training
+            assert not self.norm.training
+            if input_layout == "channels_first":
+                last = inputs[:, :, -1]
+            else:
+                last = inputs[:, -1:].reshape(inputs.shape[0], 1)
+            forecast = self.norm(last).expand(-1, prediction_length)
+            if input_layout == "channels_first":
+                return forecast[:, None, :]
+            if input_layout == "channels_last":
+                return forecast[:, :, None]
+            return forecast
+
+    model = BatchNormModel().train(training)
+    model.norm.train(norm_training)
+    predict_fn = (
+        (lambda model, context, horizon: model.predict(context, horizon))
+        if custom_predict
+        else None
+    )
+    forecaster = ZeroShotForecaster(
+        model, predict_fn=predict_fn, input_layout=input_layout
+    )
+    X = np.array([[1.0, 10.0], [2.0, 1.0]])[:, :, None]
+    X_other = X.copy()
+    X_other[1, -1, 0] = 100.0
+    before = {key: value.clone() for key, value in model.state_dict().items()}
+
+    first = forecaster.predict(X, n=2)
+    assert model.training is training
+    assert model.norm.training is norm_training
+    # The caller may change a shared model's mode between calls.
+    model.train(next_training)
+    model.norm.train(next_norm_training)
+    second = forecaster.predict(X_other, n=2)
+    assert model.training is next_training
+    assert model.norm.training is next_norm_training
+
+    expected = X[0, -1, 0] / np.sqrt(1 + model.norm.eps)
+    np.testing.assert_allclose(first[0, :, 0], expected, rtol=1e-6)
+    np.testing.assert_allclose(second[0], first[0], rtol=1e-6)
+    for key, value in model.state_dict().items():
+        torch.testing.assert_close(value, before[key])
+
+
+@pytest.mark.skipif(torch is None, reason="PyTorch not installed")
+@pytest.mark.parametrize(
+    "input_layout", ["univariate", "channels_last", "channels_first"]
+)
+@pytest.mark.parametrize("failure", ["predict", "output"])
+def test_zero_shot_forecaster_restores_mode_on_error(input_layout, failure):
+    class FailingModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layers = torch.nn.Sequential(torch.nn.Dropout())
+
+        def predict(self, inputs, prediction_length):
+            assert all(not module.training for module in self.modules())
+            if failure == "predict":
+                raise ValueError("forecast failed")
+            # An output with the wrong number of series fails validation.
+            return torch.zeros(1, prediction_length)
+
+    model = FailingModel().train()
+    model.layers.eval()
+    model.layers[0].train()
+    before = tuple(module.training for module in model.modules())
+    forecaster = ZeroShotForecaster(model, input_layout=input_layout)
+    X = np.array([[1.0, 10.0], [2.0, 1.0]])[:, :, None]
+    match = "forecast failed" if failure == "predict" else "forecasts for"
+
+    with pytest.raises(ValueError, match=match):
+        forecaster.predict(X, n=2)
+    assert tuple(module.training for module in model.modules()) == before
+
+
+@pytest.mark.skipif(torch is None, reason="PyTorch not installed")
 def test_zero_shot_forecaster_multivariate():
     X = _dataset(n_ts=5, sz=32, d=3)
     predicted = ZeroShotForecaster(_DummyPipeline()).predict(X, n=4)

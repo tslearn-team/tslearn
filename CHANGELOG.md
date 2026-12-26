@@ -12,6 +12,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `ZeroShotForecaster` now switches wrapped PyTorch modules to evaluation mode during
+  prediction, preventing training-only behavior from affecting forecasts, and restores
+  each module's prior training mode afterward. ([#921](https://github.com/tslearn-team/tslearn/issues/921))
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
