@@ -34,7 +34,7 @@ def normalized_cc(s1, s2, norm1=-1.0, norm2=-1.0):
         norm2 = np.linalg.norm(s2)
 
     denom = norm1 * norm2
-    if denom < 1e-9:  # To avoid NaNs
+    if denom == 0.0:  # Avoid division by zero without discarding small signals
         denom = np.inf
 
     with objmode(cc="float64[:, :]"):

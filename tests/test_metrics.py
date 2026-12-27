@@ -1308,3 +1308,35 @@ def test_cdist_feature_size_mismatch(func):
 
     with pytest.raises(ValueError, match="same feature size"):
         func(dataset1, dataset2)
+
+
+@pytest.mark.parametrize("scales", [(1., 1e-6), (1e-6, 1e-6), (1e-10, 1e-10)])
+def test_cdist_normalized_cc_scale_invariance(scales):
+    # A change in the units of either signal must not change the
+    # maximum normalized cross-correlation.
+    x = np.array([[[1.], [2.], [3.]]])
+    y = np.array([[[2.], [1.], [3.]]])
+
+    def similarity(a, b):
+        return tslearn.metrics.cdist_normalized_cc(
+            a, b, np.array([-1.]), np.array([-1.]), False
+        )
+
+    np.testing.assert_allclose(
+        similarity(scales[0] * x, scales[1] * x), [[1.]]
+    )
+    np.testing.assert_allclose(
+        similarity(scales[0] * x, scales[1] * y), similarity(x, y)
+    )
+
+
+def test_cdist_normalized_cc_zero_norm():
+    x = np.array([[[1.], [2.], [3.]]])
+    y = np.zeros_like(x)
+    for a, b in ((x, y), (y, x), (y, y)):
+        np.testing.assert_allclose(
+            tslearn.metrics.cdist_normalized_cc(
+                a, b, np.array([-1.]), np.array([-1.]), False
+            ),
+            [[0.]],
+        )
