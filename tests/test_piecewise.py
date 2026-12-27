@@ -33,6 +33,33 @@ def test_paa():
                                paa_est.distance_paa(paa_repr[0], paa_repr[1]))
 
 
+@pytest.mark.parametrize(
+    "model_class",
+    [PiecewiseAggregateApproximation,
+     SymbolicAggregateApproximation,
+     OneD_SymbolicAggregateApproximation]
+)
+@pytest.mark.parametrize("n_segments", [0, 2.5, 4])
+def test_invalid_n_segments(model_class, n_segments):
+    X = np.arange(6, dtype=float).reshape(2, 3, 1)
+    model = model_class(n_segments=n_segments)
+    with pytest.raises(ValueError, match="n_segments"):
+        model.fit_transform(X)
+    with pytest.raises(NotFittedError):
+        model.transform(X)
+
+
+def test_n_segments_with_padded_series():
+    X = np.arange(6, dtype=float).reshape(2, 3, 1)
+    model = PiecewiseAggregateApproximation(n_segments=3).fit(X)
+    # The second series has only two observations, despite the padding.
+    X[1, -1] = np.nan
+    with pytest.raises(ValueError, match="n_segments"):
+        model.transform(X)
+    with pytest.raises(ValueError, match="n_segments"):
+        model.fit(X)
+
+
 def test_paa_length_not_multiple_of_n_segments():
     # 19 time steps in 10 segments: segments of 1 or 2 steps that cover the
     # whole series

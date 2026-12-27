@@ -12,6 +12,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* PAA, SAX and 1d-SAX now reject non-positive or non-integer `n_segments`
+  and segment counts larger than the shortest unpadded series.
+  ([#852](https://github.com/tslearn-team/tslearn/issues/852))
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
