@@ -1,7 +1,10 @@
+from numbers import Integral
+
 import numpy
 from scipy.stats import norm
-from sklearn.base import TransformerMixin, BaseEstimator
-from sklearn.utils.validation import check_is_fitted
+from sklearn.base import TransformerMixin, BaseEstimator, _fit_context
+from sklearn.utils._param_validation import Interval
+from sklearn.utils.validation import check_is_fitted, check_scalar
 
 from tslearn.bases import BaseModelPackage, TimeSeriesMixin
 from tslearn.metrics.cysax import (cydist_sax, cyslopes, cydist_1d_sax,
@@ -72,7 +75,8 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
     Parameters
     ----------
     n_segments : int (default: 1)
-        Number of PAA segments to compute. When the length of a time series
+        Number of PAA segments to compute. Must be positive and no greater
+        than the shortest unpadded series. When the length of a time series
         is not a multiple of ``n_segments``, segment lengths differ by at most
         one, so that every time step is used.
 
@@ -116,10 +120,23 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
        datamining applications. SIGKDD 2000, pp. 285--289.
     """
 
+    _parameter_constraints = {
+        "n_segments": [Interval(Integral, 1, None, closed="left")],
+    }
+
     def __init__(self, n_segments=1):
         self.n_segments = n_segments
 
+    def _series_lengths(self, X):
+        """Return unpadded lengths, ensuring every segment has a sample."""
+        lengths = [_ts_size(series) for series in X]
+        check_scalar(self.n_segments, "n_segments", Integral,
+                     max_val=min(lengths))
+        return lengths
+
+    @_fit_context(prefer_skip_nested_validation=True)
     def _fit(self, X, y=None):
+        self._series_lengths(X)
         self._X_fit_dims_ = numpy.array(X.shape)
         self.n_features_in_ = self._X_fit_dims_[-1].item()
         return self
@@ -143,9 +160,10 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
 
     def _transform(self, X, y=None):
         n_ts, sz, d = X.shape
+        lengths = self._series_lengths(X)
         X_transformed = numpy.empty((n_ts, self.n_segments, d))
-        for i_ts in range(n_ts):
-            bounds = _segment_bounds(_ts_size(X[i_ts]), self.n_segments)
+        for i_ts, length in enumerate(lengths):
+            bounds = _segment_bounds(length, self.n_segments)
             for i_seg in range(self.n_segments):
                 segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]
                 X_transformed[i_ts, i_seg, :] = segment.mean(axis=0)
@@ -268,7 +286,8 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
     Parameters
     ----------
     n_segments : int (default: 1)
-        Number of PAA segments to compute
+        Number of PAA segments to compute. Must be positive and no greater
+        than the shortest unpadded series.
         
     alphabet_size_avg : int (default: 5)
         Number of SAX symbols to use
@@ -324,6 +343,12 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
        representation of time series. Data Mining and Knowledge Discovery,
        2007. vol. 15(107)
     """
+    _parameter_constraints = {
+        **PiecewiseAggregateApproximation._parameter_constraints,
+        "alphabet_size_avg": "no_validation",
+        "scale": "no_validation",
+    }
+
     def __init__(self, n_segments=1, alphabet_size_avg=5, scale=False):
         super().__init__(n_segments=n_segments)
         self.alphabet_size_avg = alphabet_size_avg
@@ -336,6 +361,7 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
         return all(attribute in vars(self) for attribute in attributes)
 
     def _fit(self, X, y=None):
+        super()._fit(X, y)
         self.breakpoints_avg_ = _breakpoints(self.alphabet_size_avg)
         self.breakpoints_avg_middle_ = _bin_medians(self.alphabet_size_avg)
 
@@ -346,7 +372,7 @@ class SymbolicAggregateApproximation(PiecewiseAggregateApproximation):
             self.std_ = numpy.nanstd(reshaped_X, axis=0)
             self.std_[self.std_ == 0.] = 1.
 
-        return super()._fit(X, y)
+        return self
 
     def fit(self, X, y=None):
         """Fit a SAX representation.
@@ -511,7 +537,8 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
     Parameters
     ----------
     n_segments : int (default: 1)
-        Number of PAA segments to compute.
+        Number of PAA segments to compute. Must be positive and no greater
+        than the shortest unpadded series.
         
     alphabet_size_avg : int (default: 5)
         Number of SAX symbols to use to describe average values.
@@ -580,6 +607,12 @@ class OneD_SymbolicAggregateApproximation(SymbolicAggregateApproximation):
     .. [1] S. Malinowski, T. Guyet, R. Quiniou, R. Tavenard. 1d-SAX: a Novel
        Symbolic Representation for Time Series. IDA 2013.
     """
+    _parameter_constraints = {
+        **SymbolicAggregateApproximation._parameter_constraints,
+        "alphabet_size_slope": "no_validation",
+        "sigma_l": "no_validation",
+    }
+
     def __init__(self, n_segments=1, alphabet_size_avg=5,
                  alphabet_size_slope=5, sigma_l=None, scale=False):
         super().__init__(

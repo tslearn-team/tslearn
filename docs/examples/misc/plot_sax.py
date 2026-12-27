@@ -6,9 +6,10 @@ PAA and SAX features
 This example presents a comparison between PAA [1]_, SAX [2]_ and 1d-SAX [3]_
 features.
 
-PAA (Piecewise Aggregate Approximation) corresponds to a downsampling of the
-original time series and, in each segment (segments have fixed size), the mean
-value is retained.
+PAA (Piecewise Aggregate Approximation) downsamples a time series by taking
+the mean of each segment. Choose a positive integer number of segments no
+larger than the shortest series, excluding trailing padding. If the length
+is not divisible by the number of segments, their sizes differ by one.
 
 SAX (Symbolic Aggregate approXimation) builds upon PAA by quantizing the mean
 value. Quantization boundaries are computed for all symbols to be equiprobable,
