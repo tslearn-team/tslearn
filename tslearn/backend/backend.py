@@ -4,6 +4,18 @@ from tslearn.backend.numpy_backend import NumPyBackend
 from tslearn.backend.pytorch_backend import PyTorchBackend
 
 
+def _backend_description(arg):
+    """Lowercase text in which to look for a backend name.
+
+    The type of an array is enough to tell its backend. Its values are left
+    out since formatting them is slow.
+    """
+    type_string = str(type(arg)).lower()
+    if "numpy.ndarray" in type_string or "torch" in type_string:
+        return type_string
+    return type_string + str(arg).lower()
+
+
 def instantiate_backend(*args):
     """Select backend.
 
@@ -20,7 +32,7 @@ def instantiate_backend(*args):
     for arg in args:
         if isinstance(arg, Backend):
             return arg
-        arg_string = (str(type(arg)) + str(arg)).lower()
+        arg_string = _backend_description(arg)
         if "numpy" in arg_string:
             return Backend("numpy")
         if "torch" in arg_string:
@@ -46,7 +58,7 @@ def select_backend(data):
         If data is a PyTorch array or data equals 'pytorch',
         backend equals PytorchBackend().
     """
-    arg_string = (str(type(data)) + str(data)).lower()
+    arg_string = _backend_description(data)
     if "torch" in arg_string:
         return PyTorchBackend()
     return NumPyBackend()

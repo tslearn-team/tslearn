@@ -10,6 +10,11 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
+### Changed
+
+* The backend of an array is now found from its type only. Before, its values were also
+  converted to text, which took most of the time of many calls on short time series.
+
 ### Fixed
 
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
