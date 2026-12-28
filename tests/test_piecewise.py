@@ -33,6 +33,13 @@ def test_paa():
                                paa_est.distance_paa(paa_repr[0], paa_repr[1]))
 
 
+def test_paa_padded_segment_means():
+    X = to_time_series_dataset([range(5), range(5, 10), range(4), range(5)])
+    result = PiecewiseAggregateApproximation(n_segments=2).fit_transform(X)
+    np.testing.assert_allclose(result[:, :, 0],
+                               [[0.5, 3], [5.5, 8], [0.5, 2.5], [0.5, 3]])
+
+
 def test_paa_length_not_multiple_of_n_segments():
     # 19 time steps in 10 segments: segments of 1 or 2 steps that cover the
     # whole series

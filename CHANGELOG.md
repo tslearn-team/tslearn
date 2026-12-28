@@ -10,6 +10,10 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ## [Towards v0.12.0]
 
+### Changed
+
+* PAA, SAX and 1d-SAX now compute all segment means of a series in one pass, which is several times faster.
+
 ### Fixed
 
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.

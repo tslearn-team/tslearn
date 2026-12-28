@@ -145,10 +145,16 @@ class PiecewiseAggregateApproximation(TimeSeriesMixin,
         n_ts, sz, d = X.shape
         X_transformed = numpy.empty((n_ts, self.n_segments, d))
         for i_ts in range(n_ts):
-            bounds = _segment_bounds(_ts_size(X[i_ts]), self.n_segments)
-            for i_seg in range(self.n_segments):
-                segment = X[i_ts, bounds[i_seg]:bounds[i_seg + 1], :]
-                X_transformed[i_ts, i_seg, :] = segment.mean(axis=0)
+            sz_ts = _ts_size(X[i_ts])
+            bounds = _segment_bounds(sz_ts, self.n_segments)
+            sizes = numpy.diff(bounds)
+            # reduceat cannot sum empty segments (series shorter than n_segments)
+            filled = sizes > 0
+            sums = numpy.zeros((self.n_segments, d))
+            sums[filled] = numpy.add.reduceat(
+                X[i_ts, :sz_ts], bounds[:-1][filled], axis=0, dtype=sums.dtype
+            )
+            X_transformed[i_ts] = sums / sizes[:, None]
         return X_transformed
 
     def transform(self, X, y=None):
