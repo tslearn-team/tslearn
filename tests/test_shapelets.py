@@ -269,3 +269,19 @@ def test_refit_series_length(first_length, second_length):
         with pytest.raises(ValueError, match="maximum allowed size"):
             method(too_long)
 
+
+def test_default_shapelet_sizes_fit_in_series():
+    shapelets = pytest.importorskip('tslearn.shapelets', exc_type=ImportError)
+
+    sizes = shapelets.grabocka_params_to_shapelet_size_dict(
+        n_ts=20, ts_sz=20, n_classes=2, l=0.5, r=3
+    )
+    assert sorted(sizes) == [10, 20]
+
+    X = np.random.RandomState(0).randn(6, 20, 1)
+    y = [0, 1] * 3
+    clf = shapelets.LearningShapelets(
+        shapelet_length=0.4, max_iter=1, scale=True, random_state=0
+    )
+    clf.fit(X, y)
+    assert sorted(clf.n_shapelets_per_size_) == [8, 16]
