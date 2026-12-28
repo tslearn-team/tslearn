@@ -1150,6 +1150,27 @@ def test_sax():
     np.testing.assert_equal(dists, expected)
 
 
+def test_soft_dtw_alignment_large_common_cost():
+    # Two paths have the same cost. Only one visits (1, 0).
+    alignment, _ = tslearn.metrics.soft_dtw_alignment([1e8, 0.], [0., 0.])
+    np.testing.assert_allclose(alignment, [[1., 0.], [0.5, 1.]])
+
+
+@pytest.mark.parametrize("m, n", [(3, 3), (1, 3), (3, 1)])
+def test_soft_dtw_alignment_autograd(m, n):
+    pytest.importorskip("torch")
+    x = torch.tensor([[0.15], [0.4], [0.3]], dtype=torch.float64,
+                     requires_grad=True)
+    y = torch.tensor([[1.], [0.2], [0.4]], dtype=torch.float64)
+
+    def alignment(z):
+        return tslearn.metrics.soft_dtw_alignment(z, y)[0]
+
+    y = y[:n]
+    assert alignment(x[:m]).requires_grad
+    assert torch.autograd.gradcheck(alignment, (x[:m],))
+
+
 def test_soft_dtw_alignment():
     for be in backends:
         for array_type in array_types:

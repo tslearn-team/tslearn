@@ -688,42 +688,50 @@ def soft_dtw_alignment(
 
 
 def __make_soft_dtw_grad(backend):
+    is_numpy = backend is numpy
 
     def _soft_dtw_grad_generic(D, R, gamma, out=None):
         m, n = D.shape
+        if not is_numpy and (m == 1 or n == 1):
+            # The only path visits every cell. Keep its zero derivative
+            # connected to the inputs for PyTorch autograd.
+            return 1 + 0 * D
         if out is not None:
             E = out
+            E[...] = 0
         else:
-            E = backend.empty((m, n), dtype=D.dtype)
+            E = backend.zeros_like(D)
         E[-1, -1] = 1
 
-        for j in range(n, 0, -1):  # ranges from n to 1
-            for i in range(m, 0, -1):  # ranges from m to 1
-                if j == n and i == m:
+        # Differentiate the soft minimum directly. Subtracting a local cost
+        # from its rounded accumulated cost can lose the soft-min correction.
+        for i in range(m - 1, 0, -1):
+            for j in range(n - 1, 0, -1):
+                if not backend.isfinite(R[i, j]):
                     continue
-                r_i_j_minus_1 = R[i, j - 1] if i != m else -backend.inf
-                r_i_minus_1_j = R[i - 1, j] if j != n else -backend.inf
-                r_i_j = R[i, j] if i != m and j != n else -backend.inf
-                d_i_j_minus_1 = D[i, j - 1] if i != m else 0
-                d_i_minus_1_j = D[i - 1, j] if j != n else 0
-                d_i_j = D[i, j] if i != m and j != n else 0
-                a = backend.exp((r_i_j_minus_1 - R[i - 1, j - 1] - d_i_j_minus_1) / gamma)
-                b = backend.exp((r_i_minus_1_j - R[i - 1, j - 1] - d_i_minus_1_j) / gamma)
-                c = backend.exp((r_i_j - R[i - 1, j - 1] - d_i_j) / gamma)
-                if backend.isnan(a):
-                    a = 0
-                if backend.isnan(b):
-                    b = 0
-                if backend.isnan(c):
-                    c = 0
-                e_i_j_minus_1 = E[i, j - 1] if i != m else 0
-                e_i_minus_1_j = E[i - 1, j] if j != n else 0
-                e_i_j = E[i, j] if i != m and j != n else 0
-                E[i - 1, j - 1] = e_i_j_minus_1 * a + e_i_minus_1_j * b + e_i_j * c
+                up = R[i - 1, j]
+                left = R[i, j - 1]
+                diag = R[i - 1, j - 1]
+                offset = min(up, left, diag)
+                a = backend.exp((offset - up) / gamma)
+                b = backend.exp((offset - left) / gamma)
+                c = backend.exp((offset - diag) / gamma)
+                # Autograd saves the numerator while E is still being updated.
+                grad = E[i, j] if is_numpy else E[i, j].clone()
+                weight = grad / (a + b + c)
+                E[i - 1, j] += weight * a
+                E[i, j - 1] += weight * b
+                E[i - 1, j - 1] += weight * c
+
+        # On either boundary there is only one predecessor.
+        for i in range(m - 1, 0, -1):
+            E[i - 1, 0] += E[i, 0]
+        for j in range(n - 1, 0, -1):
+            E[0, j - 1] += E[0, j]
 
         return E
 
-    if backend is numpy:
+    if is_numpy:
         return njit(nogil=True)(_soft_dtw_grad_generic)
     else:
         return _soft_dtw_grad_generic
