@@ -69,3 +69,14 @@ def test_soft_dtw_loss_pytorch_precision():
         x = torch.tensor([[[0.1], [0.6], [-0.3]]], dtype=dtype, requires_grad=True)
         y = torch.tensor([[[0.2], [-0.5], [0.4], [0.1]]], dtype=dtype, requires_grad=True)
         assert torch.autograd.gradcheck(tslearn.metrics.SoftDTWLossPyTorch(), (x, y), eps=eps)
+
+
+def test_soft_dtw_loss_pytorch_diagonal_gradient():
+    torch = pytest.importorskip("torch")
+    x = torch.zeros((1, 64, 1), dtype=torch.float32, requires_grad=True)
+    y = torch.full_like(x, 100.1)
+    loss = tslearn.metrics.SoftDTWLossPyTorch(sakoe_chiba_radius=0)
+    loss(x, y).sum().backward()
+
+    # The diagonal is the only admissible path, so the loss is squared error.
+    torch.testing.assert_close(x.grad, 2 * (x - y))
