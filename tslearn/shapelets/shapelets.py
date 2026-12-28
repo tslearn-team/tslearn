@@ -253,7 +253,8 @@ def grabocka_params_to_shapelet_size_dict(n_ts, ts_sz, n_classes, l, r):
         Fraction of the length of time series to be used for base shapelet
         length
     r: int
-        Number of different shapelet lengths to use
+        Number of different shapelet lengths to use. Lengths that exceed
+        ``ts_sz`` are skipped.
 
     Returns
     -------
@@ -279,7 +280,8 @@ def grabocka_params_to_shapelet_size_dict(n_ts, ts_sz, n_classes, l, r):
     """
     base_size = int(l * ts_sz)
     base_size = max(base_size, 1)
-    r = min(r, ts_sz)
+    # Shapelets cannot be longer than the time series
+    r = min(r, ts_sz // base_size)
     d = {}
     for sz_idx in range(r):
         shp_sz = base_size * (sz_idx + 1)
@@ -345,7 +347,8 @@ class LearningShapelets(TimeSeriesMixin, ClassifierMixin, TransformerMixin, Base
 
     total_lengths: int (default: 3)
         The number of different shapelet lengths. Will extract shapelets of
-        length i * shapelet_length for i in [1, total_lengths]
+        length i * shapelet_length for i in [1, total_lengths], skipping
+        lengths that exceed the length of the time series.
         Used only if `n_shapelets_per_size` is None.
 
     max_size: int or None (default: None)

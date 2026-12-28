@@ -27,6 +27,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+* `LearningShapelets` with a large `shapelet_length` no longer fails with
+  `cannot convert float NaN to integer`. Shapelet lengths that exceed the length of the time
+  series are now skipped. ([#933](https://github.com/tslearn-team/tslearn/issues/933))
 
 ## [v0.11.0]
 
