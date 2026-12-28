@@ -2,7 +2,10 @@ import numpy as np
 
 import pytest
 
-from tslearn.neighbors import KNeighborsTimeSeries, KNeighborsTimeSeriesClassifier
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor, NearestNeighbors
+
+from tslearn.neighbors import (KNeighborsTimeSeries, KNeighborsTimeSeriesClassifier,
+                               KNeighborsTimeSeriesRegressor)
 from tslearn.utils import to_time_series_dataset
 
 __author__ = 'Romain Tavenard romain.tavenard[at]univ-rennes2.fr'
@@ -253,3 +256,34 @@ def test_k_neighbors_classifier():
 
     # First column will contain zeroes
     np.testing.assert_array_less(sax_dist[:, 1:], euc_dist[:, 1:])
+
+@pytest.mark.parametrize("missing_in", ["fit", "query"])
+@pytest.mark.parametrize("ts_cls,reference_cls,methods", [
+    (KNeighborsTimeSeries, NearestNeighbors, ["kneighbors", "radius_neighbors"]),
+    (KNeighborsTimeSeriesClassifier, KNeighborsClassifier, ["predict", "predict_proba"]),
+    (KNeighborsTimeSeriesRegressor, KNeighborsRegressor, ["predict"]),
+])
+def test_neighbors_nan_euclidean(ts_cls, reference_cls, methods, missing_in):
+    # Multivariate series with a missing observation in one channel.
+    train = np.array([[[0., 0.], [1., 0.]], [[1., 1.], [2., 1.]],
+                      [[2., 0.], [1., 0.]], [[0., 1.], [1., 1.]]])
+    query = np.array([[[0.1, 0.4], [0.9, 0.2]], [[1.9, 0.7], [1.3, 0.1]]])
+    if missing_in == "fit":
+        train[0, 0, 1] = np.nan
+    else:
+        query[1, 1, 0] = np.nan
+    y = [0, 1, 2, 0]
+    params = {"metric": "nan_euclidean", "n_neighbors": 2}
+    model = ts_cls(**params).fit(train, y)
+    reference = reference_cls(algorithm="brute", **params).fit(
+        train.reshape(len(train), -1), y
+    )
+    for method in methods:
+        actual = getattr(model, method)(query)
+        expected = getattr(reference, method)(query.reshape(len(query), -1))
+        if method in {"kneighbors", "radius_neighbors"}:
+            for result, target in zip(actual, expected):
+                for row, ref_row in zip(result, target):
+                    np.testing.assert_allclose(row, ref_row)
+        else:
+            np.testing.assert_allclose(actual, expected)

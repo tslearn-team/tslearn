@@ -2,6 +2,7 @@ import numpy
 
 from sklearn.neighbors import (KNeighborsClassifier, NearestNeighbors,
                                KNeighborsRegressor)
+from sklearn.utils import get_tags
 from sklearn.utils.validation import check_is_fitted
 
 from tslearn.bases import BaseModelPackage, TimeSeriesMixin
@@ -28,7 +29,7 @@ class KNeighborsTimeSeriesMixin(TimeSeriesMixin):
     def _fit_(self, X, y):
         X = check_array(X,
                         allow_nd=True,
-                        force_all_finite="allow-nan" if self.metric in TSLEARN_VALID_METRICS else True)
+                        force_all_finite="allow-nan" if get_tags(self).input_tags.allow_nan else True)
         X = to_time_series_dataset(X)
         X = check_dims(X)
         self._X_fit_dims_ = X.shape
@@ -223,7 +224,7 @@ def _predict_generic(caller, X, predict_func):
         X = check_array(
             X,
             allow_nd=True,
-            force_all_finite="allow-nan" if caller.metric in TSLEARN_VALID_METRICS else True
+            force_all_finite="allow-nan" if get_tags(caller).input_tags.allow_nan else True
         )
         X = to_time_series_dataset(X)
         X = check_dims(
@@ -348,7 +349,7 @@ class KNeighborsTimeSeries(KNeighborsTimeSeriesMixin,
             X = check_array(
                 X,
                 allow_nd=True,
-                force_all_finite="allow-nan" if self.metric in TSLEARN_VALID_METRICS else True
+                force_all_finite="allow-nan" if get_tags(self).input_tags.allow_nan else True
             )
             X = check_dims(
                 X,
@@ -403,7 +404,7 @@ class KNeighborsTimeSeries(KNeighborsTimeSeriesMixin,
             X = check_array(
                 X,
                 allow_nd=True,
-                force_all_finite="allow-nan" if self.metric in TSLEARN_VALID_METRICS else True
+                force_all_finite="allow-nan" if get_tags(self).input_tags.allow_nan else True
             )
             X = check_dims(
                 X,
