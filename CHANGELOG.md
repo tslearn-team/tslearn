@@ -12,6 +12,8 @@ Changelogs for this project are recorded in this file since v0.2.0.
 
 ### Fixed
 
+* `to_time_series_dataset` now applies `dtype` to pandas DataFrames and empty datasets. Before, both always
+  came back as `float64`.
 * `TimeSeriesKMeans` with `metric="softdtw"` no longer squares Soft-DTW values to compute `inertia_`.
   Soft-DTW can be negative, so squaring it made `n_init` keep the
   restart whose Soft-DTW cost was closest to zero instead of the lowest one. ([#884](https://github.com/tslearn-team/tslearn/issues/884))
