@@ -23,6 +23,34 @@ except ImportError:
     array_types = ["numpy", "list"]
 
 
+@pytest.mark.parametrize("n_jobs", [1, 2])
+@pytest.mark.parametrize("symmetric", [True, False])
+def test_cdist_trims_each_series_once(monkeypatch, n_jobs, symmetric):
+    from tslearn.metrics import utils
+
+    original = utils._to_time_series
+    calls = []
+
+    def trim(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    def length_difference(left, right):
+        return abs(len(left) - len(right))
+
+    monkeypatch.setattr(utils, "_to_time_series", trim)
+    x = np.array([[1, 2, np.nan], [3, np.nan, np.nan], [4, 5, 6]])
+    y = None if symmetric else np.array([[1, 2], [3, np.nan]])
+    actual = utils._cdist_generic(
+        length_difference, x, y, n_jobs=n_jobs, verbose=0,
+        be=Backend("numpy"), compute_diagonal=False
+    )
+    lengths = np.array([2, 1, 3])
+    expected = np.abs(lengths[:, None] - (lengths if symmetric else [2, 1]))
+    np.testing.assert_array_equal(actual, expected)
+    assert len(calls) == (3 if symmetric else 5)
+
+
 def test_dtw_accumulated_matrix():
     for be in backends:
         for array_type in array_types:
