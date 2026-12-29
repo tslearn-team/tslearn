@@ -60,6 +60,14 @@ def test_conversions():
     )
 
 
+def test_to_time_series_dataset_dtype():
+    pd = pytest.importorskip('pandas')
+    df = pd.DataFrame([[1, 2], [3, 4]])
+    for dataset in (df, df.to_numpy(), []):
+        out = tslearn.utils.to_time_series_dataset(dataset, dtype=np.float32)
+        assert out.dtype == np.float32
+
+
 def test_conversions_with_pandas():
     pytest.importorskip('pandas')
     n, sz, d = 15, 10, 3
