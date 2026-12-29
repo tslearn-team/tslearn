@@ -14,7 +14,7 @@ from tslearn.backend import instantiate_backend
 from tslearn.metrics._soft_dtw import _njit_accumulated_matrix_from_distance_matrix, _njit_soft_dtw_grad
 from tslearn.metrics._masks import _njit_compute_mask, GLOBAL_CONSTRAINT_CODE
 from tslearn.preprocessing import TimeSeriesResampler
-from tslearn.utils import to_time_series_dataset
+from tslearn.utils import to_time_series, to_time_series_dataset
 from tslearn.utils.utils import _check_equal_size, _to_time_series
 
 from .dba import dtw_barycenter_averaging_petitjean
@@ -211,7 +211,9 @@ def softdtw_barycenter(
             resampled_X = TimeSeriesResampler().fit_transform(X_)
             barycenter = numpy.average(resampled_X, axis=0, weights=weights)
     else:
-        barycenter = init
+        barycenter = to_time_series(init, remove_nans=True, be=backend)
+        if barycenter.shape[0] == 0:
+            raise ValueError("init has no time step without NaN.")
 
     metric_params['global_constraint'] = GLOBAL_CONSTRAINT_CODE[metric_params.get('global_constraint')]
 

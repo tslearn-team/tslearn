@@ -27,6 +27,9 @@ Changelogs for this project are recorded in this file since v0.2.0.
   passing the same centers as integers instead of floats raised a Numba typing error. ([#898](https://github.com/tslearn-team/tslearn/issues/898))
 * `LearningShapelets` now properly recomputes the maximum size for time series based on the training data
   on refit when the explicit parameter is not set. ([#877](https://github.com/tslearn-team/tslearn/issues/877))
+* `softdtw_barycenter` no longer returns `init` unchanged, with its `NaN` rows, when `init` is a series padded with `NaN`
+  (for instance a series of a variable length dataset): the padding is now ignored, as in `dtw_barycenter_averaging`.
+  `init` can also be given as a nested list.
 
 ## [v0.11.0]
 
