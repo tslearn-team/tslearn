@@ -240,6 +240,46 @@ def test_dba_init_barycenter_list():
     np.testing.assert_allclose(actual, expected)
 
 
+def test_softdtw_init_padded_with_nans():
+    # As for DBA, the NaN padding of a series taken from a variable length
+    # dataset is not part of the initial barycenter
+    rng = np.random.RandomState(1)
+    time_series = to_time_series_dataset(
+        [rng.randn(sz, 2) + 5 for sz in (11, 6, 9, 11, 7, 11)]
+    )
+    padded_init = time_series[1]
+    assert padded_init.shape[0] == 11 and np.isnan(padded_init[-1]).all()
+    init = padded_init[:6]
+
+    for max_iter in (0, 5):
+        expected = tslearn.barycenters.softdtw_barycenter(
+            time_series, init=init, max_iter=max_iter
+        )
+        actual = tslearn.barycenters.softdtw_barycenter(
+            time_series, init=padded_init, max_iter=max_iter
+        )
+        assert actual.shape == (6, 2)
+        np.testing.assert_allclose(actual, expected)
+
+
+@pytest.mark.parametrize("max_iter", [0, 5])
+def test_softdtw_init_all_nan(max_iter):
+    with pytest.raises(ValueError, match="init has no time step"):
+        tslearn.barycenters.softdtw_barycenter(
+            [[1, 2, 3, 4]], init=np.full((4, 1), np.nan), max_iter=max_iter
+        )
+
+
+def test_softdtw_init_list():
+    time_series = [[1, 2, 3, 4], [1, 2, 4, 5]]
+    init = [[1.], [2.], [3.], [4.]]
+    actual = tslearn.barycenters.softdtw_barycenter(time_series, init=init)
+    expected = tslearn.barycenters.softdtw_barycenter(
+        time_series, init=np.array(init)
+    )
+    np.testing.assert_allclose(actual, expected)
+
+
 def test_dba_subgradient_weights():
     # Two groups of series around 0 and around 1: the weighted barycenter
     # should move towards the group with the larger weights, as with
