@@ -112,6 +112,41 @@ def test_dtw():
             assert backend.belongs_to_backend(parallel_dists)
 
 
+def test_ctw_iteration():
+    rng = np.random.RandomState(0)
+    x = rng.randn(20, 3)
+    rotation, _ = np.linalg.qr(rng.randn(3, 3))
+    y = rng.randn(24, 3) @ rotation
+    metrics = tslearn.metrics
+    np.testing.assert_allclose(metrics.ctw(x, y, max_iter=1), metrics.dtw(x, y))
+    path, cca, score = metrics.ctw_path(x, y)
+    expected_path, expected_score = metrics.dtw_path(*cca.transform(x, y))
+    assert path == expected_path
+    np.testing.assert_allclose(score, expected_score)
+
+    # The first CCA is fitted on the path of the identity projection.
+    i, j = np.array(metrics.dtw_path(x, y)[0]).T
+    _, first, _ = metrics.ctw_path(x, y, max_iter=2)
+    for view in first.transform(x[i], y[j]):
+        np.testing.assert_allclose(np.linalg.norm(view, axis=0), 1)
+    np.testing.assert_allclose(first.inverse_transform(first.transform(x)), x)
+
+
+def test_ctw_non_improving_refit():
+    # With a single canonical component these two paths alternate on refit.
+    rng = np.random.default_rng(308)
+    x = rng.normal(size=(6, 2))
+    y = rng.normal(size=(7, 2))
+    scores = [tslearn.metrics.ctw(x, y, n_components=1, max_iter=n)
+              for n in (2, 3, 4, 5)]
+    assert scores[1] < scores[0]
+    np.testing.assert_allclose(scores[1:], scores[1])
+    path, cca, score = tslearn.metrics.ctw_path(x, y, n_components=1)
+    expected_path, expected_score = tslearn.metrics.dtw_path(*cca.transform(x, y))
+    assert path == expected_path
+    np.testing.assert_allclose(score, expected_score)
+
+
 def test_ctw():
     for be in backends:
         for array_type in array_types:
@@ -128,7 +163,12 @@ def test_ctw():
             path, cca, dist = tslearn.metrics.ctw_path(
                 cast([1, 2, 3], array_type), cast([1.0, 2.0, 2.0, 3.0, 4.0], array_type), be=be
             )
-            np.testing.assert_allclose(dist, 1.0)
+            # For one component and a stable alignment CTW is the distance
+            # between centered, unit-norm warped signals.
+            u = np.array([1., 2., 2., 3., 3.])
+            v = np.array([1., 2., 2., 3., 4.])
+            expected = np.sqrt(2 - 2 * np.corrcoef(u, v)[0, 1])
+            np.testing.assert_allclose(dist, expected)
             if not backend.is_numpy:
                 assert backend.belongs_to_backend(dist)
 
@@ -144,9 +184,9 @@ def test_ctw():
                 tslearn.metrics.ctw(x, y, be=be), tslearn.metrics.ctw_path(x, y, be=be)[-1]
             )
 
-            # cdist_dtw
+            # cdist_ctw
             dists = tslearn.metrics.cdist_ctw(cast([[1, 2, 2, 3], [1.0, 2.0, 3.0, 4.0]], array_type), be=be)
-            np.testing.assert_allclose(dists, [[0.0, 1.0], [1.0, 0.0]])
+            np.testing.assert_allclose(dists, [[0.0, expected], [expected, 0.0]])
             assert backend.belongs_to_backend(dists)
 
             dists = tslearn.metrics.cdist_ctw(
@@ -154,7 +194,7 @@ def test_ctw():
                 [[1, 2, 3], [2, 3, 4, 5]], be=be  # The second dataset can not be cast to array because of its shape
             )
             np.testing.assert_allclose(
-                dists, [[0.0, 2.44949], [1.0, 1.414214]], atol=1e-5
+                dists, [[0.0, expected], [0.33502296, 0.42008403]], atol=1e-5
             )
             assert backend.belongs_to_backend(dists)
 

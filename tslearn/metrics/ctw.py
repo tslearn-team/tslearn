@@ -43,6 +43,25 @@ def _get_warp_matrices(warp_path, be):
     return Wx, Wy
 
 
+def _fit_ctw_cca(x, y, n_components):
+    """Fit CCA with unit-norm canonical variates on the warped samples."""
+    # A loose CCA tolerance can give different distances for (x, y) and
+    # (y, x) after projection, even when the warping paths agree.
+    cca = CCA(n_components=n_components, tol=1e-8, max_iter=2000)
+    x_scores, y_scores = cca.fit_transform(x, y)
+    # CCA scales the inputs, but CTW constrains the projected columns
+    # (Eq. 5). Keep inverse_transform consistent with the new scale.
+    for scores, rotations, loadings in (
+        (x_scores, cca.x_rotations_, cca.x_loadings_),
+        (y_scores, cca.y_rotations_, cca.y_loadings_),
+    ):
+        norms = np.linalg.norm(scores, axis=0)
+        norms[norms == 0] = 1
+        rotations /= norms
+        loadings *= norms
+    return cca
+
+
 def ctw_path(
     s1,
     s2,
@@ -74,7 +93,10 @@ def ctw_path(
     s2 : array-like, shape=(sz2, d) or (sz2,)
         Another time series. If shape is (sz2,), the time series is assumed to be univariate.
     max_iter : int (default: 100)
-        Number of iterations for the CTW algorithm. Each iteration
+        Maximum number of iterations, including the initial DTW alignment.
+        With one iteration no CCA is fitted. Subsequent iterations use
+        unit-norm canonical variates on the aligned samples and stop when
+        the path stabilizes or the projected distance stops decreasing.
     n_components : int (default: None)
         Number of components to be used for Canonical Correlation Analysis.
         If None, the lower minimum number of features between s1 and s2 is
@@ -114,9 +136,9 @@ def ctw_path(
     list of integer pairs
         Matching path represented as a list of index pairs. In each pair, the
         first index corresponds to s1 and the second one corresponds to s2
-    sklearn.decomposition.CCA
+    sklearn.cross_decomposition.CCA
         The Canonical Correlation Analysis object used to align time series
-        at convergence.
+        for the returned path. Unfitted if only one iteration is requested.
     float
         Similarity score
 
@@ -174,10 +196,10 @@ def ctw_path(
     for it in range(max_iter - 1):
         Wx, Wy = _get_warp_matrices(current_path, be=be)
 
-        cca.fit(Wx @ s1, Wy @ s2)
-        seq1_tr, seq2_tr = cca.transform(s1, s2)
+        candidate = _fit_ctw_cca(Wx @ s1, Wy @ s2, n_components)
+        seq1_tr, seq2_tr = candidate.transform(s1, s2)
 
-        current_path, score_match = dtw_path(
+        path, score = dtw_path(
             seq1_tr,
             seq2_tr,
             global_constraint=global_constraint,
@@ -186,13 +208,18 @@ def ctw_path(
             be=be,
         )
 
-        if np.array_equal(current_path, current_path):
+        # The identity projection has a different scale. After the first
+        # CCA step, reject non-improving refits to avoid cycling.
+        if it > 0 and score >= current_score:
             break
 
-        current_score = score_match
+        stable = path == current_path
+        current_path, cca, current_score = path, candidate, score
 
         if verbose:
             print("Iteration {}, score={}".format(it + 1, current_score))
+        if stable:
+            break
 
     return current_path, cca, current_score
 
@@ -227,7 +254,10 @@ def ctw(
     s2 : array-like, shape=(sz2, d) or (sz2,)
         Another time series. If shape is (sz2,), the time series is assumed to be univariate.
     max_iter : int (default: 100)
-        Number of iterations for the CTW algorithm. Each iteration
+        Maximum number of iterations, including the initial DTW alignment.
+        With one iteration no CCA is fitted. Subsequent iterations use
+        unit-norm canonical variates on the aligned samples and stop when
+        the path stabilizes or the projected distance stops decreasing.
     n_components : int (default: None)
         Number of components to be used for Canonical Correlation Analysis.
         If None, the lower minimum number of features between seq1 and seq2 is
@@ -335,7 +365,10 @@ def cdist_ctw(
         If shape is (n_ts2, sz2), the dataset is composed of univariate time series.
         If shape is (sz2,), the dataset is composed of a unique univariate time series.
     max_iter : int (default: 100)
-        Number of iterations for the CTW algorithm. Each iteration
+        Maximum number of iterations, including the initial DTW alignment.
+        With one iteration no CCA is fitted. Subsequent iterations use
+        unit-norm canonical variates on the aligned samples and stop when
+        the path stabilizes or the projected distance stops decreasing.
     n_components : int (default: None)
         Number of components to be used for Canonical Correlation Analysis.
         If None, the lower minimum number of features between seq1 and seq2 is
@@ -389,12 +422,12 @@ def cdist_ctw(
     Examples
     --------
     >>> cdist_ctw([[1, 2, 2, 3], [1., 2., 3., 4.]])
-    array([[0., 1.],
-           [1., 0.]])
+    array([[0.        , 0.33628454],
+           [0.33628454, 0.        ]])
     >>> cdist_ctw([[1, 2, 2, 3], [1., 2., 3., 4.]],
     ...           [[[1, 1], [2, 2], [3, 3]], [[2, 2], [3, 3], [4, 4], [5, 5]]])
-    array([[0.        , 2.44948974],
-           [1.        , 1.41421356]])
+    array([[0.        , 0.33628454],
+           [0.33502296, 0.42008403]])
 
     See Also
     --------
