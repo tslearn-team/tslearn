@@ -22,7 +22,7 @@ def test_k_neighbors_timeseries():
     model = KNeighborsTimeSeries(metric='ctw')
     np.testing.assert_equal(
         model.fit(X).kneighbors(X, return_distance=False)[0],
-        [0, 13, 7, 12, 3]
+        [0, 12, 6, 2, 7]
     )
 
     model = KNeighborsTimeSeries(metric='softdtw')

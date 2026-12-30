@@ -10,11 +10,19 @@ Note that, contrary to Dynamic Time Warping (DTW) [2]_, CTW can almost retrieve
 the ground-truth alignment (green matches) even when time series have suffered 
 a rigid transformation (rotation+translation here).
 
+The first iteration aligns the original coordinates with DTW. CTW then fits
+canonical correlation analysis on the matched pairs and normalizes each
+nonzero projected component to unit length on those pairs [1]_. The reported
+distance is computed in this projected space. A refit that fails to reduce
+the projected distance is discarded, so repeated paths cannot alternate
+indefinitely.
+
 The time series at stake in this example are color-coded trajectories whose 
 starting (resp. end) point are depicted in blue (resp. red).
        
 .. [1] F. Zhou and F. Torre, "Canonical time warping for alignment of human 
        behavior". NIPS 2009.
+       `Paper <https://papers.nips.cc/paper_files/paper/2009/file/2ca65f58e35d9ad45bf7f3ae5cfd08f1-Paper.pdf>`_.
 
 .. [2] H. Sakoe and S. Chiba, "Dynamic programming algorithm optimization
        for spoken word recognition". IEEE Transactions on Acoustics, Speech,
