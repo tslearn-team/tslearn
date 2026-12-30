@@ -6,6 +6,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 
 import pytest
+from sklearn.utils.estimator_checks import _NotAnArray
 
 import tslearn.utils
 
@@ -63,7 +64,7 @@ def test_conversions():
 def test_to_time_series_dataset_dtype():
     pd = pytest.importorskip('pandas')
     df = pd.DataFrame([[1, 2], [3, 4]])
-    for dataset in (df, df.to_numpy(), []):
+    for dataset in (df, df.to_numpy(), _NotAnArray(df.to_numpy()), []):
         out = tslearn.utils.to_time_series_dataset(dataset, dtype=np.float32)
         assert out.dtype == np.float32
 
