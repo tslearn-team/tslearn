@@ -1,6 +1,7 @@
 import numpy
 
 from numba import njit, prange
+from scipy.ndimage import maximum_filter1d, minimum_filter1d
 
 from tslearn.backend import instantiate_backend
 from tslearn.utils import to_time_series
@@ -886,7 +887,8 @@ def _lb_envelope(time_series, radius, be=None):
 def lb_envelope(ts, radius=1, be=None):
     r"""Compute time series envelope as required by LB_Keogh.
 
-    LB_Keogh was originally presented in [1]_.
+    LB_Keogh was originally presented in [1]_. The NumPy backend computes
+    rolling extrema in linear time for time series without NaNs.
 
     Parameters
     ----------
@@ -941,5 +943,15 @@ def lb_envelope(ts, radius=1, be=None):
     be = instantiate_backend(be, ts)
     ts = to_time_series(ts, be=be)
     if be.is_numpy:
-        return _njit_lb_envelope(ts, radius=radius)
+        # Use the original reductions when a window can contain NaNs:
+        # ndimage filters need not propagate them like numpy.min/max.
+        if numpy.isnan(ts).any():
+            return _njit_lb_envelope(ts, radius=radius)
+        # Repeating either endpoint leaves extrema unchanged, which gives
+        # the same result as clipping each window to the series bounds.
+        size = 2 * min(radius, max(0, len(ts) - 1)) + 1
+        return (
+            minimum_filter1d(ts, size, axis=0, mode="nearest"),
+            maximum_filter1d(ts, size, axis=0, mode="nearest"),
+        )
     return _lb_envelope(ts, radius=radius, be=be)
