@@ -831,6 +831,17 @@ def test_symmetric_cdist():
             assert backend.belongs_to_backend(c_dist_soft_dtw_normalized)
 
 
+@pytest.mark.parametrize("radius", [0, 1, 2, 10])
+@pytest.mark.parametrize("value", [-3.0, np.nan])
+def test_lb_envelope_multivariate(radius, value):
+    ts = np.array([[1, 2], [5, value], [0, 4], [-2, 1], [3, 8]])
+    lower, upper = tslearn.metrics.lb_envelope(ts, radius=radius)
+    for i in range(len(ts)):
+        window = ts[max(i - radius, 0):i + radius + 1]
+        np.testing.assert_allclose(lower[i], window.min(axis=0))
+        np.testing.assert_allclose(upper[i], window.max(axis=0))
+
+
 def test_lb_keogh():
     for be in backends:
         for array_type in array_types:
