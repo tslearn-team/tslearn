@@ -41,3 +41,46 @@ def test_variable_length(scale):
     np.testing.assert_allclose(X_tr[0, :12], mp.fit_transform([short_ts])[0])
     np.testing.assert_array_equal(X_tr[0, 12:], np.inf)
     np.testing.assert_allclose(X_tr[1], mp.fit_transform([long_ts])[0])
+
+
+def test_matrix_profile_generator():
+    from tslearn.matrix_profile import MatrixProfile
+
+    rng = np.random.RandomState(0)
+    n_ts, sz, d = (2, 20, 1)
+    X = rng.randn(n_ts, sz, d)
+
+    subsequence_length, window = 4, 8
+
+    # Stream
+    gen = MatrixProfile(subsequence_length=subsequence_length).get_matrix_profile_generator(n_ts=n_ts, window=window)
+    for i in range(sz):
+        profile = gen.send(X[:, i])
+        if i<(window - 1):
+            np.testing.assert_array_equal(profile, np.empty((n_ts, 0, d)))
+        else:
+            np.testing.assert_allclose(
+                profile,
+                MatrixProfile(subsequence_length=subsequence_length).fit_transform(
+                    X[:, i - window + 1:i + 1]
+                )
+            )
+    gen.close()
+
+    # Initialize window and batch
+    gen = MatrixProfile(subsequence_length=subsequence_length).get_matrix_profile_generator(n_ts=n_ts, window=window)
+    profile = gen.send(X[:, :window])
+    np.testing.assert_array_equal(
+        profile,
+        MatrixProfile(subsequence_length=subsequence_length).fit_transform(
+            X[:, :window]
+        )
+    )
+    profile = gen.send(X[:, window:window + 5])
+    np.testing.assert_allclose(
+        profile,
+        MatrixProfile(subsequence_length=subsequence_length).fit_transform(
+            X[:, 5:window + 5]
+        )
+    )
+    gen.close()
