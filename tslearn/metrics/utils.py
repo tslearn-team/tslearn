@@ -121,7 +121,9 @@ def _cdist_generic(
     cdist : array-like, shape=(n_ts1, n_ts2)
         Cross-similarity matrix.
     """  # noqa: E501
-    n_ts_1 = len(dataset1)
+    # Trimming NaN padding depends only on the series, not on its partner.
+    series1 = [_to_time_series(ts, True, be) for ts in dataset1]
+    n_ts_1 = len(series1)
     use_parallel = n_jobs not in [None, 1]
 
     if dataset2 is None:
@@ -135,8 +137,8 @@ def _cdist_generic(
         if use_parallel:
             cdists = Parallel(n_jobs=n_jobs, prefer="threads", verbose=verbose)(
                 delayed(dist_fun)(
-                    _to_time_series(dataset1[i], True, be),
-                    _to_time_series(dataset1[j], True, be),
+                    series1[i],
+                    series1[j],
                     *args,
                     **kwargs
                 )
@@ -144,10 +146,10 @@ def _cdist_generic(
                 for j in range(i if compute_diagonal else i + 1, n_ts_1)
             )
         else:
-             cdists = [
+            cdists = [
                 dist_fun(
-                    _to_time_series(dataset1[i], True, be),
-                    _to_time_series(dataset1[j], True, be),
+                    series1[i],
+                    series1[j],
                     *args,
                     **kwargs
                 )
@@ -161,13 +163,14 @@ def _cdist_generic(
 
         return matrix
     else:
-        n_ts_2 = len(dataset2)
+        series2 = [_to_time_series(ts, True, be) for ts in dataset2]
+        n_ts_2 = len(series2)
 
         if use_parallel:
             cdists = Parallel(n_jobs=n_jobs, prefer="threads", verbose=verbose)(
                 delayed(dist_fun)(
-                    _to_time_series(dataset1[i], True, be),
-                    _to_time_series(dataset2[j], True, be),
+                    series1[i],
+                    series2[j],
                     *args,
                     **kwargs
                 )
@@ -177,8 +180,8 @@ def _cdist_generic(
         else:
             cdists = [
                 dist_fun(
-                    _to_time_series(dataset1[i], True, be),
-                    _to_time_series(dataset2[j], True, be),
+                    series1[i],
+                    series2[j],
                     *args,
                     **kwargs
                 )
