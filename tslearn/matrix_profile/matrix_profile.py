@@ -68,6 +68,38 @@ def _series_to_segments(time_series, segment_size):
     return segments
 
 
+def _multivariate_profile(segments, band_width, scale):
+    """Minimum mean distance for each subspace size, over eligible pairs."""
+    n_windows, _, n_features = segments.shape
+    valid = np.isfinite(segments).all(axis=1)
+    # Keep a missing channel out of scaling without losing the other channels.
+    missing = not valid.all()
+    if missing:
+        segments = np.where(valid[:, None, :], segments, 0.)
+    if scale:
+        # Subtract an anchor so even inexact constants like 0.1 have zero
+        # variance after centering.
+        segments = segments - segments[:, :1, :]
+        segments = TimeSeriesScalerMeanVariance().fit_transform(segments)
+
+    profile = np.full((n_windows, n_features), np.inf)
+    # Visit each pair once, without a windows-by-windows-by-features array.
+    for lag in range(band_width + 1, n_windows):
+        delta = segments[:-lag] - segments[lag:]
+        # Sum over time without allocating a second array of squared values.
+        distances = np.sqrt(np.einsum("wtd,wtd->wd", delta, delta))
+        del delta
+        if missing:
+            distances[~(valid[:-lag] & valid[lag:])] = np.inf
+        # The best k channels must all refer to the same matching window.
+        distances.sort(axis=1)
+        np.cumsum(distances, axis=1, out=distances)
+        np.minimum(profile[:-lag], distances, out=profile[:-lag])
+        np.minimum(profile[lag:], distances, out=profile[lag:])
+
+    return profile / np.arange(1, n_features + 1)
+
+
 class MatrixProfile(TimeSeriesMixin,
                     TransformerMixin,
                     BaseEstimator,
@@ -75,6 +107,12 @@ class MatrixProfile(TimeSeriesMixin,
     """Matrix Profile transformation.
 
     Matrix Profile was originally presented in [1]_.
+
+    For a time series with multiple features, column ``k - 1`` gives the
+    best match over all subsets of ``k`` features [3]_. For each candidate
+    window, the distances in its ``k`` closest features are averaged before
+    choosing the nearest window. Columns therefore represent subspace sizes,
+    not individual features.
 
     Parameters
     ----------
@@ -94,6 +132,7 @@ class MatrixProfile(TimeSeriesMixin,
         See [2]_ for the documentation.
         "numpy" is the default pure numpy implementation and does not require
         stumpy to be installed.
+        Multivariate input is supported by "numpy" and "stump".
 
     scale: bool (default: True)
          Whether input data should be scaled for each feature of each time
@@ -118,6 +157,9 @@ class MatrixProfile(TimeSeriesMixin,
        ICDM 2016.
 
     .. [2] STUMPY documentation https://stumpy.readthedocs.io/en/latest/
+
+    .. [3] C.-C. M. Yeh, N. Kavantzas and E. Keogh. Matrix Profile VI:
+       Meaningful Multidimensional Motif Discovery. ICDM 2017.
 
     """
 
@@ -165,18 +207,27 @@ class MatrixProfile(TimeSeriesMixin,
         n_ts, sz, d = X.shape
 
         if d > 1:
-            raise NotImplementedError("We currently don't support using "
-                                      "multi-dimensional matrix profiles "
-                                      "from the stumpy library.")
+            if self.implementation == "gpu_stump":
+                raise NotImplementedError(
+                    "Use 'numpy' or 'stump' for multivariate matrix profiles."
+                )
+            # Match STUMPY's input dtype and avoid overflow in raw distances.
+            X = np.asarray(X, dtype=float)
 
         output_size = sz - self.subsequence_length + 1
-        X_transformed = np.empty((n_ts, output_size, 1))
+        X_transformed = np.empty((n_ts, output_size, d))
 
         if self.implementation == "stump":
             if not STUMPY_INSTALLED:
                 raise ImportError(stumpy_msg)
 
             for i_ts in range(n_ts):
+                if d > 1:
+                    profile, _ = stumpy.mstump(
+                        X[i_ts].T, m=self.subsequence_length,
+                        normalize=self.scale)
+                    X_transformed[i_ts] = profile.T
+                    continue
                 result = stumpy.stump(
                     T_A=X[i_ts, :, 0].ravel(),
                     m=self.subsequence_length)
@@ -196,14 +247,18 @@ class MatrixProfile(TimeSeriesMixin,
             scaler = TimeSeriesScalerMeanVariance()
             band_width = int(np.ceil(self.subsequence_length / 4))
             for i_ts in range(n_ts):
-                segments = _series_to_segments(X[i_ts], self.subsequence_length)
+                segments = _series_to_segments(
+                    X[i_ts], self.subsequence_length)
+                if d > 1:
+                    X_transformed[i_ts] = _multivariate_profile(
+                        segments, band_width, self.scale)
+                    continue
                 if self.scale:
                     segments = scaler.fit_transform(segments)
                 n_segments = segments.shape[0]
-                segments_2d = segments.reshape((-1, self.subsequence_length * d))
-                dists = squareform(pdist(segments_2d, "euclidean"))
+                dists = squareform(pdist(segments[:, :, 0], "euclidean"))
                 band = (np.tri(n_segments, n_segments,
-                            band_width, dtype=bool) &
+                               band_width, dtype=bool) &
                         ~np.tri(n_segments, n_segments,
                                 -(band_width + 1), dtype=bool))
                 dists[band | np.isnan(dists)] = np.inf
@@ -231,9 +286,10 @@ class MatrixProfile(TimeSeriesMixin,
 
         Returns
         -------
-        numpy.ndarray of shape (n_ts, output_size, 1)
+        numpy.ndarray of shape (n_ts, output_size, d)
             Matrix-Profile-Transformed dataset. `output_size` is equal to
-            `sz - subsequence_length + 1`
+            `sz - subsequence_length + 1`. Column ``k - 1`` is the profile
+            for subspaces of size ``k``.
         """
         check_is_fitted(self)
         X = check_array(X, allow_nd=True, force_all_finite=False)
@@ -252,9 +308,10 @@ class MatrixProfile(TimeSeriesMixin,
 
         Returns
         -------
-        numpy.ndarray of shape (n_ts, output_size, 1)
-            Matrix-Profile-Transformed dataset. `ouput_size` is equal to
-            `sz - subsequence_length + 1`
+        numpy.ndarray of shape (n_ts, output_size, d)
+            Matrix-Profile-Transformed dataset. `output_size` is equal to
+            `sz - subsequence_length + 1`. Column ``k - 1`` is the profile
+            for subspaces of size ``k``.
         """
         X = check_array(X, allow_nd=True, force_all_finite=False)
         X = check_dims(X)

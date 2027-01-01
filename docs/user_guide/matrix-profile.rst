@@ -19,7 +19,26 @@ The Matrix Profile implementation provided in ``tslearn`` uses numpy or wraps ar
 
 * ``numpy``: a slow implementation 
 * ``stump``: a fast CPU version, which requires STUMPY to be installed
-* ``gpu_stump``: the fastest version, which requires STUMPY to be installed and a GPU
+* ``gpu_stump``: a GPU implementation for univariate input that requires STUMPY and a GPU
+
+Multivariate matrix profiles
+-----------------------------
+
+An event may repeat in only a subset of the channels of a time series.
+For a series with :math:`d` channels, the ``numpy`` and ``stump`` implementations
+return a profile with :math:`d` columns [4]_. Column ``k - 1`` gives the smallest
+mean distance obtainable by matching :math:`k` channels to **one other window**
+outside the exclusion zone. For each candidate window, this is the mean of
+the :math:`k` smallest channel distances. The selected channels and the best
+matching window may change with :math:`k`.
+
+By default, each channel is standardized within its window. Set
+``scale=False`` to compare the original values. A channel with a non-finite
+value in either window cannot contribute to a match. If no eligible pair has
+enough valid channels, the distance is infinite.
+
+See :ref:`sphx_glr_auto_examples_misc_plot_multivariate_matrix_profile.py`
+for an example of a pattern hidden by an unrelated sensor.
 
 
 Possible Applications
@@ -46,3 +65,7 @@ References
        ICDM 2016.
 .. [2] https://github.com/TDAmeritrade/stumpy
 .. [3] https://www.cs.ucr.edu/~eamonn/MatrixProfile.html
+.. [4] C.-C. M. Yeh, N. Kavantzas and E. Keogh.
+       `Matrix Profile VI: Meaningful Multidimensional Motif Discovery
+       <https://www.cs.ucr.edu/~eamonn/Motif_Discovery_ICDM.pdf>`_.
+       ICDM 2017.
